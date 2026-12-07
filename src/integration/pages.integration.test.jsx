@@ -54,18 +54,27 @@ describe('end to end through the real backend', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('cashier: clearly sees bundle pricing and sellable bundle stock in POS', async () => {
+    const pid = await mkProduct(svc, owner, { name: `${tag} Candy`, price: 500, stock: 9 });
+    await infra.sup.query(`update public.products
+      set sale_mode = 'bundle', pack_size = 3, pack_price_centavos = 500
+      where id = $1`, [pid]);
+    loginAs(cashier, 'cashier', 'Juan Cashier');
+    const user = userEvent.setup();
+    render(<POS />);
+    await user.type(screen.getByLabelText(/search products/i), `${tag} Candy`);
+    const productTile = await tile(`${tag} Candy`);
+    expect(productTile).toHaveTextContent('3 pcs for ₱5.00');
+    expect(productTile).toHaveTextContent('3 bundles in stock');
+  });
+
   it('cashier: finds a product, takes cash, completes the sale, gets a receipt; the database agrees', async () => {
-    pid = await mkProduct(svc, owner, {
-      name: `${tag} Sardines`, price: 2575, cost: 1800, stock: 10,
-    });
-    await infra.sup.query('update public.products set pack_size = 3, pack_price_centavos = 500 where id = $1', [pid]);
+    pid = await mkProduct(svc, owner, { name: `${tag} Sardines`, price: 2575, cost: 1800, stock: 10 });
     loginAs(cashier, 'cashier', 'Juan Cashier');
     const user = userEvent.setup();
     render(<POS />);
     await user.type(screen.getByLabelText(/search products/i), `${tag} Sardines`);
-    const productTile = await tile(`${tag} Sardines`);
-    expect(productTile).toHaveTextContent('3 pcs for ₱5.00');
-    await user.click(productTile);
+    await user.click(await tile(`${tag} Sardines`));
     await user.click(await tile(`${tag} Sardines`));
     expect(screen.getByTestId('total')).toHaveTextContent('₱51.50');
     await user.type(screen.getByLabelText(/cash received/i), '100');

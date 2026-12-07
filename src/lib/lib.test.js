@@ -46,6 +46,14 @@ describe('cart', () => {
     expect(addProduct([], p('z', 100, 0))).toEqual([]);
     expect(setQty(c, 'a', 99)[0].qty).toBe(2);
   });
+  it('counts bundle inventory in pieces while pricing each bundle as one sale unit', () => {
+    const candy = { ...p('candy', 500, 8), sale_mode: 'bundle', pack_size: 3 };
+    let c = addProduct([], candy);
+    c = addProduct(c, candy);
+    c = addProduct(c, candy);
+    expect(c[0]).toMatchObject({ qty: 2, stock: 2, sale_mode: 'bundle', units_per_sale: 3 });
+    expect(cartTotal(c)).toBe(1000);
+  });
   it('quantity 0 or less removes the line; fractions are ignored', () => {
     const c = addProduct([], p('a', 100, 5));
     expect(setQty(c, 'a', 0)).toEqual([]);

@@ -1,9 +1,14 @@
 // Pure cart helpers. Totals here are for DISPLAY only; the server recalculates every price and total.
 export const addProduct = (cart, p) => {
+  const unitsPerSale = p.sale_mode === 'bundle' ? p.pack_size : 1;
+  const available = Math.floor(p.stock_qty / unitsPerSale);
+  if (!Number.isInteger(unitsPerSale) || unitsPerSale < 1 || available < 1) return cart;
   const i = cart.findIndex((l) => l.product_id === p.id);
   if (i >= 0) return setQty(cart, p.id, cart[i].qty + 1);
-  if (p.stock_qty < 1) return cart;
-  return [...cart, { product_id: p.id, name: p.name, price_centavos: p.price_centavos, qty: 1, stock: p.stock_qty }];
+  return [...cart, {
+    product_id: p.id, name: p.name, price_centavos: p.price_centavos, qty: 1,
+    stock: available, sale_mode: p.sale_mode ?? 'individual', units_per_sale: unitsPerSale,
+  }];
 };
 
 /** Sets a quantity, capped at known stock; 0 or less removes the line. */

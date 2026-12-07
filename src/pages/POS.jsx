@@ -62,7 +62,8 @@ export default function POS() {
   const total = cartTotal(cart);
   const cash = parsePesos(cashText);
   const enough = cash !== null && cash >= total;
-  const canPay = cart.length > 0 && enough && phase === 'idle';
+  const hasBundle = cart.some((line) => line.sale_mode === 'bundle');
+  const canPay = cart.length > 0 && enough && phase === 'idle' && !hasBundle;
 
   const saveAttempt = (value) => {
     attempt.current = value;
@@ -77,15 +78,29 @@ export default function POS() {
 
   const add = (p) => {
     if (locked) return;
-    if (p.stock_qty < 1) { setMessage({ kind: 'warning', text: `${p.name} is out of stock.` }); return; }
+    const unitsPerSale = p.sale_mode === 'bundle' ? p.pack_size : 1;
+    const available = Math.floor(p.stock_qty / unitsPerSale);
+    if (available < 1) {
+      setMessage({ kind: 'warning', text: p.sale_mode === 'bundle'
+        ? `Not enough ${p.name} in stock for one ${unitsPerSale}-piece bundle.`
+        : `${p.name} is out of stock.` });
+      return;
+    }
     const line = cart.find((l) => l.product_id === p.id);
-    if (line && line.qty >= p.stock_qty) { setMessage({ kind: 'warning', text: `Only ${p.stock_qty} of ${p.name} in stock.` }); return; }
+    if (line && line.qty >= available) {
+      setMessage({ kind: 'warning', text: p.sale_mode === 'bundle'
+        ? `Only ${available} bundles of ${p.name} in stock.`
+        : `Only ${available} of ${p.name} in stock.` });
+      return;
+    }
     setMessage(null);
     setCart((c) => addProduct(c, p));
   };
   const changeQty = (l, qty) => {
     if (locked || !Number.isInteger(qty)) return;
-    if (qty > l.stock) setMessage({ kind: 'warning', text: `Only ${l.stock} of ${l.name} in stock.` });
+    if (qty > l.stock) setMessage({ kind: 'warning', text: l.sale_mode === 'bundle'
+      ? `Only ${l.stock} bundles of ${l.name} in stock.`
+      : `Only ${l.stock} of ${l.name} in stock.` });
     setCart((c) => setQty(c, l.product_id, qty));
   };
 
@@ -198,17 +213,20 @@ export default function POS() {
         <div className="grid grid-cols-12 gap-2">
           {list.map((p) => (
             <div className="col-span-6 md:col-span-4" key={p.id}>
-              <button className="product-tile btn btn-outline btn-primary h-auto min-h-22 w-full flex-col items-start gap-1 p-2 text-left" disabled={locked || p.stock_qty < 1} onClick={() => add(p)}>
+              <button className="product-tile btn btn-outline btn-primary h-auto min-h-22 w-full flex-col items-start gap-1 p-2 text-left" disabled={locked || p.stock_qty < (p.sale_mode === 'bundle' ? p.pack_size : 1)} onClick={() => add(p)}>
                 {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-40 w-full rounded bg-white p-1 object-contain" />}
                 <div className="w-full min-w-0 whitespace-normal break-words text-left font-semibold leading-snug">{p.name}</div>
                 <div className="w-full min-w-0 whitespace-normal break-words text-xs leading-normal text-base-content/60">{p.category || 'Other'}</div>
-                <div className="text-xl">{pesos(p.price_centavos)} each</div>
-                {p.pack_size != null && p.pack_price_centavos != null && (
-                  <div className="badge badge-secondary font-semibold">{p.pack_size} pcs for {pesos(p.pack_price_centavos)}</div>
-                )}
-                {p.stock_qty < 1 ? <span className="badge badge-neutral">Out of stock</span>
-                  : p.stock_qty <= p.low_stock_threshold ? <span className="badge badge-warning">Only {p.stock_qty} left</span>
-                  : <span className="badge badge-ghost border-base-300">{p.stock_qty} in stock</span>}
+                {p.sale_mode === 'bundle'
+                  ? <div className="text-xl">Bundle sale · {p.pack_size} pcs for {pesos(p.price_centavos)}</div>
+                  : <div className="text-xl">{pesos(p.price_centavos)} each</div>}
+                {p.stock_qty < (p.sale_mode === 'bundle' ? p.pack_size : 1)
+                  ? <span className="badge badge-neutral">Out of stock</span>
+                  : p.sale_mode === 'bundle'
+                    ? <span className="badge badge-ghost border-base-300">{Math.floor(p.stock_qty / p.pack_size)} bundles in stock</span>
+                    : p.stock_qty <= p.low_stock_threshold
+                      ? <span className="badge badge-warning">Only {p.stock_qty} left</span>
+                      : <span className="badge badge-ghost border-base-300">{p.stock_qty} in stock</span>}
               </button>
             </div>
           ))}
@@ -224,7 +242,11 @@ export default function POS() {
                 <tbody>
                   {cart.map((l) => (
                     <tr key={l.product_id}>
-                      <td className="ps-3"><div>{l.name}</div><div className="text-base-content/60 text-sm">{pesos(l.price_centavos)} each</div></td>
+                      <td className="ps-3"><div>{l.name}</div><div className="text-base-content/60 text-sm">
+                        {l.sale_mode === 'bundle'
+                          ? `${l.units_per_sale} pcs per bundle · ${pesos(l.price_centavos)} per bundle`
+                          : `${pesos(l.price_centavos)} each`}
+                      </div></td>
                       <td style={{ width: 150 }}>
                         <div className="join">
                           <button className="btn btn-outline btn-secondary btn-sm join-item" aria-label={`Decrease ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty - 1)}>−</button>
@@ -260,6 +282,9 @@ export default function POS() {
               : <div className="text-error font-semibold" data-testid="short">Short by {pesos(total - cash)}</div>)}
 
             {message && <div className={`alert alert-${message.kind === 'danger' ? 'error' : message.kind} mt-2 mb-0`} role="alert">{message.text}</div>}
+            {hasBundle && <div className="alert alert-warning mt-2 mb-0" role="alert">
+              Bundle checkout is not enabled yet. The database checkout function must be updated before these items can be sold.
+            </div>}
 
             {phase === 'unknown' && (
               <div className="alert alert-warning mt-2 mb-0" role="alert">
