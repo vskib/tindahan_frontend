@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './auth/AuthContext.jsx';
 import { configError } from './lib/supabase.js';
 import Layout from './components/Layout.jsx';
 import { Loading } from './components/Ui.jsx';
+import Landing from './pages/Landing.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import POS from './pages/POS.jsx';
@@ -28,7 +29,11 @@ function RequireOwner() {
   const { isOwner } = useAuth();
   return isOwner ? <Outlet /> : <Navigate to="/pos" replace />;
 }
-const Home = () => (useAuth().isOwner ? <Dashboard /> : <Navigate to="/pos" replace />);
+function Home() {
+  const { status, isOwner } = useAuth();
+  if (status !== 'ready') return <Landing />;
+  return isOwner ? <Dashboard /> : <Navigate to="/pos" replace />;
+}
 
 export default function App() {
   if (configError) return <div className="mx-auto w-full px-4 py-5"><div className="alert alert-error"><strong>Setup incomplete.</strong> {configError}</div></div>;
@@ -36,9 +41,9 @@ export default function App() {
     <HashRouter>
       <AuthProvider>
         <Routes>
+          <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route element={<RequireAuth />}>
-            <Route index element={<Home />} />
             <Route path="pos" element={<POS />} />
             <Route path="products" element={<Products />} />
             <Route path="sales" element={<Sales />} />
