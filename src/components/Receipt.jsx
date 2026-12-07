@@ -20,7 +20,9 @@ export default function Receipt({ receipt, copy = false }) {
             <tr key={i.product_id}>
               <td>
                 <div>{i.product_name}</div>
-                <div>&nbsp;&nbsp;{i.qty} × {pesos(i.unit_price_centavos)}</div>
+                <div>&nbsp;&nbsp;{i.qty} × {pesos(i.unit_price_centavos)}{i.sale_unit === 'pack'
+                  ? ` per bundle (${i.units_per_sale} pcs)`
+                  : ' each'}</div>
               </td>
               <td className="money">{pesos(i.line_total_centavos)}</td>
             </tr>

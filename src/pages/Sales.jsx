@@ -39,7 +39,9 @@ function SaleDetail({ id, onClose }) {
                 <tbody>{sale.items.map((item) => (
                   <tr key={item.product_id}>
                     <td>{item.product_name}</td>
-                    <td className="money">{item.qty}</td>
+                    <td className="money">{item.qty}{item.sale_unit === 'pack'
+                      ? ` ${item.qty === 1 ? 'bundle' : 'bundles'} (${item.units_per_sale} pcs each)`
+                      : ' each'}</td>
                     <td className="money">{pesos(item.unit_price_centavos)}</td>
                     <td className="money font-semibold">{pesos(item.line_total_centavos)}</td>
                   </tr>

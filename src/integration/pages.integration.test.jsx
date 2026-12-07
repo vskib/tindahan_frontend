@@ -66,6 +66,14 @@ describe('end to end through the real backend', () => {
     const productTile = await tile(`${tag} Candy`);
     expect(productTile).toHaveTextContent('3 pcs for ₱5.00');
     expect(productTile).toHaveTextContent('3 bundles in stock');
+    await user.click(productTile);
+    await user.click(productTile);
+    expect(screen.getByTestId('total')).toHaveTextContent('₱10.00');
+    await user.type(screen.getByLabelText(/cash received/i), '10');
+    await user.click(screen.getByRole('button', { name: /complete sale/i }));
+    const receipt = await screen.findByTestId('receipt');
+    expect(receipt).toHaveTextContent('2 × ₱5.00 per bundle (3 pcs)');
+    expect(await dbStock(pid)).toBe(3);
   });
 
   it('cashier: finds a product, takes cash, completes the sale, gets a receipt; the database agrees', async () => {

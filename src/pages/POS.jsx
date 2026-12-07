@@ -62,8 +62,7 @@ export default function POS() {
   const total = cartTotal(cart);
   const cash = parsePesos(cashText);
   const enough = cash !== null && cash >= total;
-  const hasBundle = cart.some((line) => line.sale_mode === 'bundle');
-  const canPay = cart.length > 0 && enough && phase === 'idle' && !hasBundle;
+  const canPay = cart.length > 0 && enough && phase === 'idle';
 
   const saveAttempt = (value) => {
     attempt.current = value;
@@ -282,9 +281,6 @@ export default function POS() {
               : <div className="text-error font-semibold" data-testid="short">Short by {pesos(total - cash)}</div>)}
 
             {message && <div className={`alert alert-${message.kind === 'danger' ? 'error' : message.kind} mt-2 mb-0`} role="alert">{message.text}</div>}
-            {hasBundle && <div className="alert alert-warning mt-2 mb-0" role="alert">
-              Bundle checkout is not enabled yet. The database checkout function must be updated before these items can be sold.
-            </div>}
 
             {phase === 'unknown' && (
               <div className="alert alert-warning mt-2 mb-0" role="alert">
