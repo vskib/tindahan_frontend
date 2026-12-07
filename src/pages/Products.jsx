@@ -17,7 +17,10 @@ const Field = ({ id, label, hint, error, children }) => (
 
 const CATEGORIES = ['Beverages', 'Canned Goods', 'Dairy', 'Household', 'Personal Care', 'Rice & Noodles', 'Snacks', 'Other'];
 
-const FIELD_MAP = { price_centavos: 'price', cost_centavos: 'cost', initial_stock: 'stock', category: 'category', image_path: 'image' };
+const FIELD_MAP = {
+  price_centavos: 'price', pack_size: 'packSize', pack_price_centavos: 'packPrice',
+  cost_centavos: 'cost', initial_stock: 'stock', category: 'category', image_path: 'image',
+};
 
 function ProductForm({ product, onSaved, onClose }) {
   const isNew = !product;
@@ -25,6 +28,8 @@ function ProductForm({ product, onSaved, onClose }) {
     name: product?.name ?? '', barcode: product?.barcode ?? '',
     category: product?.category ?? 'Other',
     price: product ? centavosToInput(product.price_centavos) : '',
+    packSize: product?.pack_size != null ? String(product.pack_size) : '',
+    packPrice: product?.pack_price_centavos != null ? centavosToInput(product.pack_price_centavos) : '',
     cost: product?.cost_centavos != null ? centavosToInput(product.cost_centavos) : '',
     stock: '0', threshold: String(product?.low_stock_threshold ?? 5),
   });
@@ -43,17 +48,24 @@ function ProductForm({ product, onSaved, onClose }) {
     if (f.category.trim().length > 50) e.category = 'Category is too long (50 characters max).';
     const price = parsePesos(f.price);
     if (price === null || price < 1) e.price = 'Enter a selling price like 12 or 12.50.';
+    const packPrice = f.packPrice.trim() ? parsePesos(f.packPrice) : null;
+    if (f.packSize.trim() || f.packPrice.trim()) {
+      if (!/^\d{1,4}$/.test(f.packSize.trim()) || Number(f.packSize) < 2 || Number(f.packSize) > 9999) {
+        e.packSize = 'Enter a pack size from 2 to 9,999.';
+      }
+      if (packPrice === null || packPrice < 1) e.packPrice = 'Enter a pack price like 5 or 5.00.';
+    }
     const cost = parsePesos(f.cost);
     if (cost === null) e.cost = 'Enter the cost price (0 if unknown).';
     if (isNew && !intOk(f.stock)) e.stock = 'Enter a whole number, 0 or more.';
     if (!intOk(f.threshold)) e.threshold = 'Enter a whole number, 0 or more.';
-    return { e, price, cost };
+    return { e, price, cost, packPrice };
   };
 
   const submit = async (ev) => {
     ev.preventDefault();
     if (busy) return;
-    const { e, price, cost } = validate();
+    const { e, price, cost, packPrice } = validate();
     setErrors(e); setFormError(null);
     if (Object.keys(e).length) return;
     setBusy(true);
@@ -62,6 +74,8 @@ function ProductForm({ product, onSaved, onClose }) {
       if (imageFile) uploadedPath = await uploadProductImage(imageFile);
       const common = {
         name: f.name.trim(), barcode: f.barcode.trim() || null, price_centavos: price,
+        pack_size: f.packSize.trim() ? Number(f.packSize) : null,
+        pack_price_centavos: packPrice,
         category: f.category.trim() || 'Other',
         cost_centavos: cost, low_stock_threshold: Number(f.threshold),
         image_path: uploadedPath ?? product?.image_path ?? null,
@@ -118,8 +132,16 @@ function ProductForm({ product, onSaved, onClose }) {
           {imageFile && <div className="mt-1 text-sm text-base-content/60">{imageFile.name}</div>}
         </Field>
         <div className="grid grid-cols-12 gap-3">
-          <div className="col-span-12 sm:col-span-6"><Field id="price" error={errors.price} label="Selling price (₱)"><input id="price" inputMode="decimal" className={cls('price')} value={f.price} onChange={set('price')} /></Field></div>
+          <div className="col-span-12 sm:col-span-6"><Field id="price" error={errors.price} label="Single-unit price (₱)"><input id="price" inputMode="decimal" className={cls('price')} value={f.price} onChange={set('price')} /></Field></div>
           <div className="col-span-12 sm:col-span-6"><Field id="cost" error={errors.cost} label="Cost price (₱)"><input id="cost" inputMode="decimal" className={cls('cost')} value={f.cost} onChange={set('cost')} /></Field></div>
+        </div>
+        <div className="mb-3 rounded-lg border border-base-300 p-3">
+          <div className="mb-2 font-medium">Optional pack price</div>
+          <div className="text-sm text-base-content/60">Set an alternate price for a pack, such as 3 pieces for ₱5. Stock is still counted in individual units.</div>
+          <div className="mt-3 grid grid-cols-12 gap-3">
+            <div className="col-span-12 sm:col-span-6"><Field id="packSize" error={errors.packSize} label="Units per pack"><input id="packSize" inputMode="numeric" className={cls('packSize')} value={f.packSize} onChange={set('packSize')} /></Field></div>
+            <div className="col-span-12 sm:col-span-6"><Field id="packPrice" error={errors.packPrice} label="Pack price (₱)"><input id="packPrice" inputMode="decimal" className={cls('packPrice')} value={f.packPrice} onChange={set('packPrice')} /></Field></div>
+          </div>
         </div>
         <div className="grid grid-cols-12 gap-3">
           {isNew && <div className="col-span-12 sm:col-span-6"><Field id="stock" error={errors.stock} label="Starting stock"><input id="stock" inputMode="numeric" className={cls('stock')} value={f.stock} onChange={set('stock')} /></Field></div>}
@@ -170,7 +192,7 @@ export default function Products() {
       <div className="card border border-base-300 bg-base-100 shadow-sm">
         <div className="overflow-x-auto">
           <table className="table mb-0">
-            <thead><tr><th>Product</th><th>Category</th><th>Barcode / SKU</th><th className="text-right">Price</th>{isOwner && <th className="text-right">Cost</th>}<th className="text-right">In stock</th>{isOwner && <th>Status</th>}{isOwner && <th />}</tr></thead>
+            <thead><tr><th>Product</th><th>Category</th><th>Barcode / SKU</th><th className="text-right">Single price</th><th className="text-right">Pack deal</th>{isOwner && <th className="text-right">Cost</th>}<th className="text-right">In stock</th>{isOwner && <th>Status</th>}{isOwner && <th />}</tr></thead>
             <tbody>
               {rows.map((p) => (
                 <tr key={p.id} className={p.is_active ? '' : 'text-base-content/50'}>
@@ -179,6 +201,7 @@ export default function Products() {
                     <span>{p.name}</span>
                   </div></td><td>{p.category || 'Other'}</td><td>{p.barcode ?? '—'}</td>
                   <td className="money">{pesos(p.price_centavos)}</td>
+                  <td className="text-right">{p.pack_size ? `${p.pack_size} for ${pesos(p.pack_price_centavos)}` : '—'}</td>
                   {isOwner && <td className="money">{p.cost_centavos != null ? pesos(p.cost_centavos) : '—'}</td>}
                   <td className="money">{p.stock_qty} {p.is_active && p.stock_qty <= p.low_stock_threshold && <span className="badge badge-warning ms-1">{p.stock_qty === 0 ? 'Out' : 'Low'}</span>}</td>
                   {isOwner && <td>{p.is_active ? <span className="badge badge-success">Active</span> : <span className="badge badge-neutral">Archived</span>}</td>}
