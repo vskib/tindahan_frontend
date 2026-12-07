@@ -20,4 +20,3 @@ The owner manages products, stock, staff accounts, and store-wide reporting. Cas
 ## Printing and scanning
 
 Use a secure HTTPS address for camera scanning outside localhost. Printing uses the browser’s print dialog, so select the connected receipt printer there.
-
