@@ -3,7 +3,7 @@ import { pesos, parsePesos, centavosToInput } from './money.js';
 import { addProduct, setQty, removeLine, cartTotal, cartCount, toCheckoutItems } from './cart.js';
 import { isAmbiguous } from './checkout.js';
 import { addDays } from './format.js';
-import { buildSalesTrend } from './salesTrend.js';
+import { buildSalesTrend, buildSalesTrendPeriods } from './salesTrend.js';
 import { navItemsFor } from '../components/Layout.jsx';
 
 describe('money', () => {
@@ -82,6 +82,20 @@ describe('misc', () => {
       { day: '2026-11-03', total_centavos: 0 },
       { day: '2026-11-04', total_centavos: 2000 },
     ]);
+  });
+  it('aggregates daily sales into trailing weekly and monthly trend buckets', () => {
+    const days = [
+      { day: '2026-11-01', total_centavos: 100 },
+      { day: '2026-11-02', total_centavos: 200 },
+      { day: '2026-12-01', total_centavos: 300 },
+    ];
+    const weekly = buildSalesTrendPeriods(days, 'weekly', '2026-12-02');
+    const monthly = buildSalesTrendPeriods(days, 'monthly', '2026-12-02');
+    expect(weekly).toHaveLength(12);
+    expect(weekly.at(-1)).toEqual({ period_start: '2026-11-30', total_centavos: 300 });
+    expect(monthly).toHaveLength(12);
+    expect(monthly.at(-2)).toEqual({ period_start: '2026-11-01', total_centavos: 300 });
+    expect(monthly.at(-1)).toEqual({ period_start: '2026-12-01', total_centavos: 300 });
   });
   it('cashiers do not get owner navigation', () => {
     const cashier = navItemsFor('cashier').map((n) => n.label);

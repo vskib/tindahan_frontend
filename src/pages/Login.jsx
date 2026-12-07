@@ -55,7 +55,7 @@ export default function Login() {
           <form className="login-form" onSubmit={submit}>
             <div className="login-field">
               <label htmlFor="email">Email address</label>
-              <input id="email" type="email" className="input input-bordered w-full" placeholder="you@yourstore.com" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input id="email" type="email" className="input input-bordered w-full" placeholder="manager@store.com" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div className="login-field">
               <label htmlFor="password">Password</label>
