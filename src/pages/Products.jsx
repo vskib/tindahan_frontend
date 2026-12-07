@@ -152,6 +152,7 @@ export default function Products() {
     finally { setArchiveBusy(false); }
   };
   const rows = list.data?.data ?? [];
+  const categoryOptions = [...new Set([...CATEGORIES, ...rows.map((p) => p.category).filter(Boolean)])];
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -161,7 +162,7 @@ export default function Products() {
       <div className="grid grid-cols-12 gap-2 mb-3">
         <div className="col-span-12 md:col-span-6"><input className="input input-bordered w-full" placeholder="Search by name, barcode, or category…" aria-label="Search products" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></div>
         <div className="col-span-12 md:col-span-3"><select className="select select-bordered w-full" aria-label="Filter by category" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
-          <option value="">All categories</option>{CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}</select></div>
+          <option value="">All categories</option>{categoryOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select></div>
         {isOwner && <div className="col-span-12 md:col-span-3"><select className="select select-bordered w-full" aria-label="Show" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
           <option value="active">Active products</option><option value="archived">Archived products</option><option value="all">All products</option></select></div>}
       </div>

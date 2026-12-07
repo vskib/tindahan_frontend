@@ -179,6 +179,7 @@ export default function POS() {
   };
 
   const list = products.data?.data ?? [];
+  const categoryOptions = [...new Set([...CATEGORIES, ...list.map((p) => p.category).filter(Boolean)])];
   return (
     <div className="grid grid-cols-12 gap-3">
       <div className="col-span-12 lg:col-span-7">
@@ -189,7 +190,7 @@ export default function POS() {
           <button className="btn btn-outline btn-primary h-12 min-h-12 w-full shrink-0 sm:w-auto" type="button" disabled={locked} onClick={() => setScannerOpen(true)}>Scan barcode</button>
         </div>
         <select className="select select-bordered w-full mb-3" aria-label="Filter by category" value={category} disabled={locked} onChange={(e) => setCategory(e.target.value)}>
-          <option value="">All categories</option>{CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
+          <option value="">All categories</option>{categoryOptions.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
         <ErrorAlert error={products.error} onRetry={products.reload} />
         {products.loading && !products.data && <Loading variant="grid" />}
@@ -197,10 +198,10 @@ export default function POS() {
         <div className="grid grid-cols-12 gap-2">
           {list.map((p) => (
             <div className="col-span-6 md:col-span-4" key={p.id}>
-              <button className="product-tile btn btn-outline btn-primary h-auto min-h-22 w-full flex-col items-start p-2 text-left" disabled={locked || p.stock_qty < 1} onClick={() => add(p)}>
+              <button className="product-tile btn btn-outline btn-primary h-auto min-h-22 w-full flex-col items-start gap-1 p-2 text-left" disabled={locked || p.stock_qty < 1} onClick={() => add(p)}>
                 {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-40 w-full rounded bg-white p-1 object-contain" />}
-                <div className="font-semibold">{p.name}</div>
-                <div className="text-xs text-base-content/60">{p.category || 'Other'}</div>
+                <div className="w-full min-w-0 whitespace-normal break-words text-left font-semibold leading-snug">{p.name}</div>
+                <div className="w-full min-w-0 whitespace-normal break-words text-xs leading-normal text-base-content/60">{p.category || 'Other'}</div>
                 <div className="text-xl">{pesos(p.price_centavos)}</div>
                 {p.stock_qty < 1 ? <span className="badge badge-neutral">Out of stock</span>
                   : p.stock_qty <= p.low_stock_threshold ? <span className="badge badge-warning">Only {p.stock_qty} left</span>
