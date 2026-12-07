@@ -193,7 +193,7 @@ export default function POS() {
           {list.map((p) => (
             <div className="col-span-6 md:col-span-4" key={p.id}>
               <button className="product-tile btn btn-outline btn-primary h-auto min-h-22 w-full flex-col items-start p-2 text-left" disabled={locked || p.stock_qty < 1} onClick={() => add(p)}>
-                {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-24 w-full rounded object-cover" />}
+                {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-40 w-full rounded bg-white p-1 object-contain" />}
                 <div className="font-semibold">{p.name}</div>
                 <div className="text-xl">{pesos(p.price_centavos)}</div>
                 {p.stock_qty < 1 ? <span className="badge badge-neutral">Out of stock</span>
