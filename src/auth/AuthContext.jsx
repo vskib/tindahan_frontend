@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
-import { supabase } from '../lib/supabase.js';
+import { setRememberSession, supabase } from '../lib/supabase.js';
 import { api, setUnauthorizedHandler } from '../lib/api.js';
 
 const Ctx = createContext(null);
@@ -50,7 +50,8 @@ export function AuthProvider({ children }) {
     return () => sub.subscription.unsubscribe();
   }, [loadProfile]);
 
-  const login = useCallback(async (email, password) => {
+  const login = useCallback(async (email, password, rememberMe) => {
+    setRememberSession(rememberMe);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     // Deliberately vague: do not reveal whether the email exists.
     if (error) throw new Error(error.status === 429 ? 'Too many attempts. Please wait a few minutes and try again.' : 'Incorrect email or password.');

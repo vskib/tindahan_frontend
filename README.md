@@ -17,6 +17,10 @@ Apply `../supabase/migrations/002_add_product_images.sql` to the Supabase projec
 
 The owner manages products, stock, staff accounts, and store-wide reporting. Cashiers can sell, browse active products, and review summaries and history for their own sales. Create cashier accounts from **Account → Staff accounts** after the owner account is configured.
 
+## Sign-in and user agreement
+
+Selecting **Remember me** keeps the sign-in session in browser storage across restarts. Without it, the session is limited to the current browser tab. Sign-in requires accepting the User Agreement draft shown in the app; the store operator should review and customize the draft before treating it as final terms.
+
 ## Printing and scanning
 
 Use a secure HTTPS address for camera scanning outside localhost. Printing uses the browser’s print dialog, so select the connected receipt printer there.
