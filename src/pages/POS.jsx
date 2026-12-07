@@ -202,7 +202,10 @@ export default function POS() {
                 {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-40 w-full rounded bg-white p-1 object-contain" />}
                 <div className="w-full min-w-0 whitespace-normal break-words text-left font-semibold leading-snug">{p.name}</div>
                 <div className="w-full min-w-0 whitespace-normal break-words text-xs leading-normal text-base-content/60">{p.category || 'Other'}</div>
-                <div className="text-xl">{pesos(p.price_centavos)}</div>
+                <div className="text-xl">{pesos(p.price_centavos)} each</div>
+                {p.pack_size != null && p.pack_price_centavos != null && (
+                  <div className="badge badge-secondary font-semibold">{p.pack_size} pcs for {pesos(p.pack_price_centavos)}</div>
+                )}
                 {p.stock_qty < 1 ? <span className="badge badge-neutral">Out of stock</span>
                   : p.stock_qty <= p.low_stock_threshold ? <span className="badge badge-warning">Only {p.stock_qty} left</span>
                   : <span className="badge badge-ghost border-base-300">{p.stock_qty} in stock</span>}
