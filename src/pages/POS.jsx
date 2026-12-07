@@ -5,6 +5,7 @@ import { isAmbiguous } from '../lib/checkout.js';
 import { useDebounced, useFetch } from '../lib/hooks.js';
 import { addProduct, setQty, removeLine, cartTotal, cartCount, toCheckoutItems } from '../lib/cart.js';
 import { pesos, parsePesos, centavosToInput } from '../lib/money.js';
+import { productImageUrl } from '../lib/productImages.js';
 import Receipt from '../components/Receipt.jsx';
 import Modal from '../components/Modal.jsx';
 import { ErrorAlert, Loading, Empty, Spin } from '../components/Ui.jsx';
@@ -192,6 +193,7 @@ export default function POS() {
           {list.map((p) => (
             <div className="col-span-6 md:col-span-4" key={p.id}>
               <button className="product-tile btn btn-outline btn-primary h-auto min-h-22 w-full flex-col items-start p-2 text-left" disabled={locked || p.stock_qty < 1} onClick={() => add(p)}>
+                {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-24 w-full rounded object-cover" />}
                 <div className="font-semibold">{p.name}</div>
                 <div className="text-xl">{pesos(p.price_centavos)}</div>
                 {p.stock_qty < 1 ? <span className="badge badge-neutral">Out of stock</span>

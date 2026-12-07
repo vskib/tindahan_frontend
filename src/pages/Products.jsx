@@ -3,6 +3,7 @@ import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useDebounced, useFetch } from '../lib/hooks.js';
 import { pesos, parsePesos, centavosToInput } from '../lib/money.js';
+import { MAX_PRODUCT_IMAGE_SIZE, PRODUCT_IMAGE_TYPES, productImageUrl, removeProductImage, uploadProductImage } from '../lib/productImages.js';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { Empty, ErrorAlert, FieldError, Loading, Spin } from '../components/Ui.jsx';
@@ -14,7 +15,7 @@ const Field = ({ id, label, hint, error, children }) => (
     {hint && !error && <div className="text-sm text-base-content/60">{hint}</div>}<FieldError msg={error} /></div>
 );
 
-const FIELD_MAP = { price_centavos: 'price', cost_centavos: 'cost', initial_stock: 'stock' };
+const FIELD_MAP = { price_centavos: 'price', cost_centavos: 'cost', initial_stock: 'stock', image_path: 'image' };
 
 function ProductForm({ product, onSaved, onClose }) {
   const isNew = !product;
@@ -24,6 +25,7 @@ function ProductForm({ product, onSaved, onClose }) {
     cost: product?.cost_centavos != null ? centavosToInput(product.cost_centavos) : '',
     stock: '0', threshold: String(product?.low_stock_threshold ?? 5),
   });
+  const [imageFile, setImageFile] = useState(null);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState(null);
@@ -51,15 +53,32 @@ function ProductForm({ product, onSaved, onClose }) {
     setErrors(e); setFormError(null);
     if (Object.keys(e).length) return;
     setBusy(true);
-    const common = { name: f.name.trim(), barcode: f.barcode.trim() || null, price_centavos: price, cost_centavos: cost, low_stock_threshold: Number(f.threshold) };
+    let uploadedPath = null;
     try {
+      if (imageFile) uploadedPath = await uploadProductImage(imageFile);
+      const common = {
+        name: f.name.trim(), barcode: f.barcode.trim() || null, price_centavos: price,
+        cost_centavos: cost, low_stock_threshold: Number(f.threshold),
+        image_path: uploadedPath ?? product?.image_path ?? null,
+      };
       if (isNew) await api('/api/products', { method: 'POST', body: { ...common, initial_stock: Number(f.stock) } });
       else await api(`/api/products/${product.id}`, { method: 'PUT', body: common });
       onSaved();
     } catch (err) {
-      if (err.code === 'DUPLICATE_BARCODE') setErrors({ barcode: err.message });
-      else if (err.fields?.length) { setErrors(Object.fromEntries(err.fields.map((x) => [FIELD_MAP[x.path] ?? x.path, x.message]))); setFormError('Please fix the highlighted fields.'); }
-      else setFormError(err.message);
+      let message = err.message;
+      if (uploadedPath) {
+        try { await removeProductImage(uploadedPath); }
+        catch (cleanupError) { message = `${message} ${cleanupError.message}`; }
+      }
+      if (err.code === 'DUPLICATE_BARCODE') {
+        setErrors({ barcode: err.message });
+        if (message !== err.message) setFormError(message);
+      }
+      else if (err.fields?.length) {
+        setErrors(Object.fromEntries(err.fields.map((x) => [FIELD_MAP[x.path] ?? x.path, x.message])));
+        setFormError(uploadedPath && message !== err.message ? message : 'Please fix the highlighted fields.');
+      }
+      else setFormError(message);
       setBusy(false);
     }
   };
@@ -72,6 +91,25 @@ function ProductForm({ product, onSaved, onClose }) {
         {formError && <div className="alert alert-error">{formError}</div>}
         <Field id="name" error={errors.name} label="Product name"><input id="name" className={cls('name')} value={f.name} onChange={set('name')} /></Field>
         <Field id="barcode" error={errors.barcode} label="Barcode / SKU (optional)"><input id="barcode" className={cls('barcode')} value={f.barcode} onChange={set('barcode')} /></Field>
+        <Field id="image" error={errors.image} label="Product image" hint="Optional. JPG, PNG, or WebP; maximum 5 MB.">
+          <input id="image" type="file" accept={PRODUCT_IMAGE_TYPES.join(',')} className="file-input file-input-bordered w-full"
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              if (file && (!PRODUCT_IMAGE_TYPES.includes(file.type) || file.size > MAX_PRODUCT_IMAGE_SIZE)) {
+                setErrors((previous) => ({ ...previous, image: 'Choose a JPG, PNG, or WebP image that is 5 MB or smaller.' }));
+                e.target.value = '';
+                setImageFile(null);
+                return;
+              }
+              setErrors((previous) => ({ ...previous, image: undefined }));
+              setImageFile(file);
+            }} />
+          {!imageFile && product?.image_path && <div className="mt-2 flex items-center gap-3">
+            <img src={productImageUrl(product.image_path)} alt="" className="h-16 w-16 rounded object-cover" />
+            <span className="text-sm text-base-content/60">Current product image</span>
+          </div>}
+          {imageFile && <div className="mt-1 text-sm text-base-content/60">{imageFile.name}</div>}
+        </Field>
         <div className="grid grid-cols-12 gap-3">
           <div className="col-span-12 sm:col-span-6"><Field id="price" error={errors.price} label="Selling price (₱)"><input id="price" inputMode="decimal" className={cls('price')} value={f.price} onChange={set('price')} /></Field></div>
           <div className="col-span-12 sm:col-span-6"><Field id="cost" error={errors.cost} label="Cost price (₱)"><input id="cost" inputMode="decimal" className={cls('cost')} value={f.cost} onChange={set('cost')} /></Field></div>
@@ -125,7 +163,10 @@ export default function Products() {
             <tbody>
               {rows.map((p) => (
                 <tr key={p.id} className={p.is_active ? '' : 'text-base-content/50'}>
-                  <td>{p.name}</td><td>{p.barcode ?? '—'}</td>
+                  <td><div className="flex items-center gap-2">
+                    {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-10 w-10 rounded object-cover" />}
+                    <span>{p.name}</span>
+                  </div></td><td>{p.barcode ?? '—'}</td>
                   <td className="money">{pesos(p.price_centavos)}</td>
                   {isOwner && <td className="money">{p.cost_centavos != null ? pesos(p.cost_centavos) : '—'}</td>}
                   <td className="money">{p.stock_qty} {p.is_active && p.stock_qty <= p.low_stock_threshold && <span className="badge badge-warning ms-1">{p.stock_qty === 0 ? 'Out' : 'Low'}</span>}</td>

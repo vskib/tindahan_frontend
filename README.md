@@ -9,6 +9,10 @@
 
 The Supabase service role key belongs only in the backend environment. Never put it in a `VITE_*` variable; Vite includes those values in the browser build.
 
+## Product images
+
+Apply `../supabase/migrations/002_add_product_images.sql` to the Supabase project before using product images. It adds the `image_path` column, creates the public `product-images` bucket (5 MB maximum; JPG, PNG, and WebP), and restricts uploads and deletes to active owners.
+
 ## Store roles
 
 The owner manages products, stock, staff accounts, and store-wide reporting. Cashiers can sell, browse active products, and review summaries and history for their own sales. Create cashier accounts from **Account → Staff accounts** after the owner account is configured.
