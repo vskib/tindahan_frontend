@@ -3,7 +3,7 @@ import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useFetch } from '../lib/hooks.js';
 import { addDays, formatDateTime, todayYmd } from '../lib/format.js';
-import { pesos } from '../lib/money.js';
+import { parsePesos, pesos } from '../lib/money.js';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import Receipt from '../components/Receipt.jsx';
@@ -65,16 +65,56 @@ export default function Sales() {
   const [reportRequested, setReportRequested] = useState(false);
   const [page, setPage] = useState(1);
   const [viewing, setViewing] = useState(null);
+  const [expenseDate, setExpenseDate] = useState(today);
+  const [expenseDescription, setExpenseDescription] = useState('');
+  const [expenseAmount, setExpenseAmount] = useState('');
+  const [expenseSaving, setExpenseSaving] = useState(false);
+  const [expenseError, setExpenseError] = useState(null);
   const pageSize = 20;
   const rangeError = !from || !to ? 'Choose both dates.' : to < from ? 'The end date is before the start date.' : null;
 
   const list = useFetch(() => (rangeError ? Promise.resolve(null) : api(`/api/sales?from=${from}&to=${to}&page=${page}&pageSize=${pageSize}`)), [from, to, page, rangeError]);
   const days = useFetch(() => (!isOwner || rangeError ? Promise.resolve(null) : api(`/api/reports/daily-sales?from=${from}&to=${to}`)), [from, to, isOwner, rangeError]);
   const report = useFetch(() => (!reportRequested || rangeError ? Promise.resolve(null) : api(`/api/reports/period-sales?from=${from}&to=${to}&period=${period}`)), [from, to, period, rangeError, reportRequested]);
+  const expenses = useFetch(() => (!isOwner || rangeError ? Promise.resolve(null) : api(`/api/expenses?from=${from}&to=${to}`)), [from, to, isOwner, rangeError]);
 
   const setRange = (a, b) => { setFrom(a); setTo(b); setPage(1); };
   const setCurrentWeek = () => setRange(weekStart(today), today);
   const setCurrentMonth = () => setRange(`${today.slice(0, 7)}-01`, today);
+  const addExpense = async (event) => {
+    event.preventDefault();
+    setExpenseError(null);
+    const amount_centavos = parsePesos(expenseAmount);
+    if (!expenseDate || !expenseDescription.trim() || amount_centavos == null) {
+      setExpenseError('Enter an expense date, description, and valid amount.');
+      return;
+    }
+    setExpenseSaving(true);
+    try {
+      await api('/api/expenses', {
+        method: 'POST',
+        body: { expense_date: expenseDate, description: expenseDescription.trim(), amount_centavos },
+      });
+      setExpenseDescription('');
+      setExpenseAmount('');
+      expenses.reload();
+      report.reload();
+    } catch (error) {
+      setExpenseError(error.message);
+    } finally {
+      setExpenseSaving(false);
+    }
+  };
+  const deleteExpense = async (id) => {
+    setExpenseError(null);
+    try {
+      await api(`/api/expenses/${id}`, { method: 'DELETE' });
+      expenses.reload();
+      report.reload();
+    } catch (error) {
+      setExpenseError(error.message);
+    }
+  };
   const generateReport = () => {
     if (reportRequested) report.reload();
     else setReportRequested(true);
@@ -83,6 +123,7 @@ export default function Sales() {
   const dayRows = days.data?.data ?? [];
   const reportRows = report.data?.data ?? [];
   const inventory = report.data?.inventory ?? null;
+  const expenseRows = expenses.data?.data ?? [];
   const estimatedProfitComplete = isOwner && reportRows.length > 0 && reportRows.every((row) =>
     row.profit_complete === true && row.estimated_gross_profit_centavos != null);
   const estimatedProfitTotal = estimatedProfitComplete
@@ -96,7 +137,7 @@ export default function Sales() {
       return `"${text.replaceAll('"', '""')}"`;
     };
     const csvRows = [
-      ['Section', 'Period / Product', 'Transactions', 'Units sold', 'Total sales (PHP)', ...(isOwner ? ['Estimated gross profit (current cost basis; PHP)'] : []), 'Average sale (PHP)', 'Starting inventory (units)', 'Ending inventory (units)', 'Inventory change (units)', 'Current inventory (units)', 'Product status'],
+      ['Section', 'Period / Product', 'Transactions', 'Units sold', 'Total sales (PHP)', ...(isOwner ? ['Estimated gross profit (current cost basis; PHP)', 'Business expenses (PHP)', 'Net profit (PHP)'] : []), 'Average sale (PHP)', 'Starting inventory (units)', 'Ending inventory (units)', 'Inventory change (units)', 'Current inventory (units)', 'Product status'],
       ...reportRows.map((r) => {
         const total = Number(r.total_centavos) / 100;
         const average = Number(r.txn_count || 0) > 0 ? total / Number(r.txn_count) : 0;
@@ -107,7 +148,11 @@ export default function Sales() {
           r.qty_sold ?? 0,
           total.toFixed(2),
         ];
-        if (isOwner) row.push(r.profit_complete ? (Number(r.estimated_gross_profit_centavos) / 100).toFixed(2) : 'INCOMPLETE COST DATA');
+        if (isOwner) row.push(
+          r.profit_complete ? (Number(r.estimated_gross_profit_centavos) / 100).toFixed(2) : 'INCOMPLETE COST DATA',
+          (Number(r.expense_total_centavos || 0) / 100).toFixed(2),
+          r.profit_complete ? (Number(r.net_profit_centavos) / 100).toFixed(2) : 'INCOMPLETE COST DATA',
+        );
         row.push(average.toFixed(2), '', '', '', '', '');
         return row;
       }),
@@ -150,7 +195,8 @@ export default function Sales() {
     txn_count: s.txn_count + Number(r.txn_count || 0),
     total_centavos: s.total_centavos + Number(r.total_centavos || 0),
     qty_sold: s.qty_sold + Number(r.qty_sold || 0),
-  }), { txn_count: 0, total_centavos: 0, qty_sold: 0 });
+    expense_total_centavos: s.expense_total_centavos + Number(r.expense_total_centavos || 0),
+  }), { txn_count: 0, total_centavos: 0, qty_sold: 0, expense_total_centavos: 0 });
   const averageSale = reportTotals.txn_count > 0 ? reportTotals.total_centavos / reportTotals.txn_count : 0;
   return (
     <>
@@ -167,7 +213,30 @@ export default function Sales() {
         </div>
       </div>
       {rangeError && <div className="alert alert-warning">{rangeError}</div>}
-      <ErrorAlert error={list.error ?? days.error ?? report.error} onRetry={() => { list.reload(); days.reload(); report.reload(); }} />
+      <ErrorAlert error={list.error ?? days.error ?? report.error ?? expenses.error ?? expenseError} onRetry={() => { list.reload(); days.reload(); report.reload(); expenses.reload(); }} />
+
+      {isOwner && (
+        <div className="card mb-3 border border-base-300 bg-base-100 shadow-sm">
+          <div className="border-b border-base-300 px-4 py-3">
+            <strong>Business expenses</strong>
+            <div className="mt-1 text-sm text-base-content/60">Record purchases such as supplies, utilities, rent, or a calculator. These are deducted from profit.</div>
+          </div>
+          <form className="grid gap-3 p-4 md:grid-cols-[150px_minmax(0,1fr)_180px_auto]" onSubmit={addExpense}>
+            <label className="flex flex-col text-sm"><span className="mb-1 font-medium">Date</span><input type="date" className="input input-bordered" value={expenseDate} max={today} onChange={(e) => setExpenseDate(e.target.value)} /></label>
+            <label className="flex flex-col text-sm"><span className="mb-1 font-medium">Description</span><input className="input input-bordered" placeholder="e.g. Calculator" value={expenseDescription} maxLength={120} onChange={(e) => setExpenseDescription(e.target.value)} /></label>
+            <label className="flex flex-col text-sm"><span className="mb-1 font-medium">Amount (₱)</span><input inputMode="decimal" className="input input-bordered" placeholder="0.00" value={expenseAmount} onChange={(e) => setExpenseAmount(e.target.value)} /></label>
+            <button className="btn btn-primary md:self-end" type="submit" disabled={expenseSaving}>{expenseSaving ? 'Saving…' : 'Add expense'}</button>
+          </form>
+          {expenses.loading && !expenses.data ? <Loading variant="table" /> : expenseRows.length === 0 ? <Empty>No business expenses in this date range.</Empty> : (
+            <div className="overflow-x-auto"><table className="table table-xs mb-0">
+              <thead><tr><th>Date</th><th>Description</th><th className="text-right">Amount</th><th /></tr></thead>
+              <tbody>{expenseRows.map((expense) => (
+                <tr key={expense.id}><td>{expense.expense_date}</td><td>{expense.description}</td><td className="money font-semibold">{pesos(expense.amount_centavos)}</td><td className="text-right"><button type="button" className="btn btn-ghost btn-xs text-error" onClick={() => deleteExpense(expense.id)}>Delete</button></td></tr>
+              ))}</tbody>
+            </table></div>
+          )}
+        </div>
+      )}
 
       <div className="card mb-3 border border-base-300 bg-base-100 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-4 py-3">
@@ -184,7 +253,7 @@ export default function Sales() {
         </div>
         {report.loading && reportRequested ? <Loading variant="table" /> : report.error ? null : !reportRequested ? <Empty>Choose weekly or monthly, then generate your sales summary.</Empty> : reportRows.length === 0 ? <Empty>No sales in this period.</Empty> : (
           <div className="overflow-x-auto"><table className="table table-xs mb-0">
-            <thead><tr><th>{period === 'week' ? 'Week starting (Monday)' : 'Month'}</th><th className="text-right">Transactions</th><th className="text-right">Units sold</th><th className="text-right">Total sales</th>{isOwner && <th className="text-right">Est. gross profit</th>}<th className="text-right">Average sale</th></tr></thead>
+            <thead><tr><th>{period === 'week' ? 'Week starting (Monday)' : 'Month'}</th><th className="text-right">Transactions</th><th className="text-right">Units sold</th><th className="text-right">Total sales</th>{isOwner && <><th className="text-right">Est. gross profit</th><th className="text-right">Expenses</th><th className="text-right">Net profit</th></>}<th className="text-right">Average sale</th></tr></thead>
             <tbody>{reportRows.map((r) => {
               const total = Number(r.total_centavos);
               const average = Number(r.txn_count || 0) > 0 ? total / Number(r.txn_count) : 0;
@@ -195,15 +264,17 @@ export default function Sales() {
                   <td className="money">{r.qty_sold ?? 0}</td>
                   <td className="money font-semibold">{pesos(total)}</td>
                   {isOwner && <td className="money font-semibold">{r.profit_complete ? pesos(r.estimated_gross_profit_centavos) : 'Incomplete cost data'}</td>}
+                  {isOwner && <td className="money">{pesos(r.expense_total_centavos || 0)}</td>}
+                  {isOwner && <td className={`money font-semibold ${r.profit_complete && r.net_profit_centavos < 0 ? 'text-error' : r.profit_complete ? 'text-success' : ''}`}>{r.profit_complete ? pesos(r.net_profit_centavos) : 'Incomplete cost data'}</td>}
                   <td className="money">{pesos(average)}</td>
                 </tr>
               );
             })}</tbody>
           </table>
           <div className="px-4 py-3 text-sm text-base-content/60">
-            {reportTotals.txn_count} transactions · {reportTotals.qty_sold} units sold · Total {pesos(reportTotals.total_centavos)}{isOwner && <> · Est. gross profit {estimatedProfitComplete ? pesos(estimatedProfitTotal) : 'incomplete cost data'}</>} · Average {pesos(averageSale)}
+            {reportTotals.txn_count} transactions · {reportTotals.qty_sold} units sold · Total {pesos(reportTotals.total_centavos)}{isOwner && <> · Est. gross profit {estimatedProfitComplete ? pesos(estimatedProfitTotal) : 'incomplete cost data'} · Expenses {pesos(reportTotals.expense_total_centavos)} · Net profit {estimatedProfitComplete ? pesos(estimatedProfitTotal - reportTotals.expense_total_centavos) : 'incomplete cost data'}</>} · Average {pesos(averageSale)}
           </div>
-          {isOwner && <p className="px-4 pb-3 text-sm text-base-content/60">Gross profit is an estimate using current product costs. Cost changes can affect past reports. A period with an unknown product cost is marked incomplete.</p>}
+          {isOwner && <p className="px-4 pb-3 text-sm text-base-content/60">Gross profit is an estimate using current product costs. Net profit is estimated gross profit minus entered business expenses. Cost changes or unknown product costs can make profit incomplete.</p>}
           </div>
         )}
         {!isOwner && <div className="border-t border-base-300 px-4 py-3 text-sm text-base-content/60">This report includes only the sales you rang up.</div>}
