@@ -11,26 +11,26 @@ vi.mock('../auth/AuthContext.jsx', () => ({
 import Login from './Login.jsx';
 
 describe('Login', () => {
-  beforeEach(() => loginMock.mockReset().mockResolvedValue(undefined));
+  beforeEach(() => {
+    loginMock.mockReset().mockResolvedValue(undefined);
+    window.localStorage.clear();
+  });
 
-  it('requires agreement acceptance and passes the remember choice to auth', async () => {
+  it('signs in without an agreement and remembers the account for next time', async () => {
     const user = userEvent.setup();
-    render(<MemoryRouter><Login /></MemoryRouter>);
-
-    const signIn = screen.getByRole('button', { name: /sign in/i });
-    expect(signIn).toBeDisabled();
-
-    await user.click(screen.getByRole('button', { name: 'User Agreement' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Draft for review.');
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    const { unmount } = render(<MemoryRouter><Login /></MemoryRouter>);
+    expect(screen.queryByText(/User Agreement/)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Email address'), 'cashier@example.com');
     await user.type(screen.getByLabelText('Password'), 'test-password');
     await user.click(screen.getByRole('checkbox', { name: /Remember me/ }));
-    await user.click(screen.getByRole('checkbox', { name: 'I have read and agree to the' }));
-    expect(signIn).toBeEnabled();
-    await user.click(signIn);
+    await user.click(screen.getByRole('button', { name: /sign in/i }));
 
     await waitFor(() => expect(loginMock).toHaveBeenCalledWith('cashier@example.com', 'test-password', true));
+    expect(window.localStorage.getItem('tindahan.lastAccount')).toBe('cashier@example.com');
+
+    unmount();
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    expect(screen.getByLabelText('Email address')).toHaveValue('cashier@example.com');
   });
 });

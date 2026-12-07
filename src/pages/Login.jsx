@@ -2,15 +2,14 @@ import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Spin } from '../components/Ui.jsx';
-import { UserAgreementDialog } from '../components/UserAgreement.jsx';
+
+const LAST_ACCOUNT_KEY = 'tindahan.lastAccount';
 
 export default function Login() {
   const { status, message, login } = useAuth();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => window.localStorage.getItem(LAST_ACCOUNT_KEY) || '');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
-  const [acceptedAgreement, setAcceptedAgreement] = useState(false);
-  const [agreementOpen, setAgreementOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   if (status === 'ready') return <Navigate to="/" replace />;
@@ -19,7 +18,10 @@ export default function Login() {
     e.preventDefault();
     if (busy) return;
     setBusy(true); setError(null);
-    try { await login(email, password, rememberMe); } catch (err) { setError(err.message); setBusy(false); }
+    try {
+      await login(email, password, rememberMe);
+      window.localStorage.setItem(LAST_ACCOUNT_KEY, email.trim());
+    } catch (err) { setError(err.message); setBusy(false); }
   };
   return (
     <main className="login-page">
@@ -66,19 +68,12 @@ export default function Login() {
               <span>Remember me</span>
               <span className="login-remember-hint">on this device</span>
             </label>
-            <div className="login-agreement">
-              <input id="acceptAgreement" type="checkbox" className="checkbox checkbox-sm" required checked={acceptedAgreement} onChange={(e) => setAcceptedAgreement(e.target.checked)} />
-              <label htmlFor="acceptAgreement">I have read and agree to the</label>
-              <button type="button" className="login-agreement-link" onClick={() => setAgreementOpen(true)}>User Agreement</button>
-              <span className="login-draft-tag">Draft</span>
-            </div>
-            <button className="btn btn-primary login-submit" disabled={busy || !acceptedAgreement}>{busy && <Spin />}Sign in <span aria-hidden="true">→</span></button>
+            <button className="btn btn-primary login-submit" disabled={busy}>{busy && <Spin />}Sign in <span aria-hidden="true">→</span></button>
           </form>
           <div className="login-form-footer"><span aria-hidden="true">◈</span> Your store access is managed by your administrator.</div>
         </div>
         <div className="login-main-footer">© Che’s Tindahan <span>·</span> Store operations, made simpler</div>
       </section>
-      {agreementOpen && <UserAgreementDialog onClose={() => setAgreementOpen(false)} />}
     </main>
   );
 }

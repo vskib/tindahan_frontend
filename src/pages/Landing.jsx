@@ -1,8 +1,6 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Loading } from '../components/Ui.jsx';
-import { AgreementCopy, UserAgreementDialog } from '../components/UserAgreement.jsx';
 
 const features = [
   {
@@ -31,7 +29,6 @@ function FeatureIcon({ children }) {
 
 export default function Landing() {
   const { status, message, retry } = useAuth();
-  const [agreementOpen, setAgreementOpen] = useState(false);
 
   if (status === 'loading') return <div className="mx-auto w-full px-4 py-5"><Loading text="Starting…" variant="detail" /></div>;
   if (status === 'error') {
@@ -124,18 +121,6 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="landing-agreement">
-        <div className="landing-agreement-heading">
-          <div>
-            <div className="landing-eyebrow"><span /> CLEAR EXPECTATIONS</div>
-            <h2>User Agreement <span>(Draft)</span></h2>
-            <p>A few straightforward guidelines for using your store workspace.</p>
-          </div>
-          <button type="button" className="landing-agreement-button" onClick={() => setAgreementOpen(true)}>Read the full draft <span aria-hidden="true">↗</span></button>
-        </div>
-        <AgreementCopy />
-      </section>
-
       <section className="landing-bottom-cta">
         <div><span className="landing-cta-mark" aria-hidden="true">✳</span><h2>Ready when you are.</h2><p>Sign in and get back to running your store.</p></div>
         <Link className="landing-primary-button landing-cta-button" to="/login">Go to your workspace <span aria-hidden="true">→</span></Link>
@@ -145,7 +130,6 @@ export default function Landing() {
         <a className="landing-brand" href="#home"><img src="/grocery-store.png" alt="" /><span>Che’s Tindahan</span></a>
         <span>A little more ease in every day.</span>
       </footer>
-      {agreementOpen && <UserAgreementDialog onClose={() => setAgreementOpen(false)} />}
     </main>
   );
 }
