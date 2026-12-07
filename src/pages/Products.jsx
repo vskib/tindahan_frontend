@@ -15,12 +15,15 @@ const Field = ({ id, label, hint, error, children }) => (
     {hint && !error && <div className="text-sm text-base-content/60">{hint}</div>}<FieldError msg={error} /></div>
 );
 
-const FIELD_MAP = { price_centavos: 'price', cost_centavos: 'cost', initial_stock: 'stock', image_path: 'image' };
+const CATEGORIES = ['Beverages', 'Canned Goods', 'Dairy', 'Household', 'Personal Care', 'Rice & Noodles', 'Snacks', 'Other'];
+
+const FIELD_MAP = { price_centavos: 'price', cost_centavos: 'cost', initial_stock: 'stock', category: 'category', image_path: 'image' };
 
 function ProductForm({ product, onSaved, onClose }) {
   const isNew = !product;
   const [f, setF] = useState({
     name: product?.name ?? '', barcode: product?.barcode ?? '',
+    category: product?.category ?? 'Other',
     price: product ? centavosToInput(product.price_centavos) : '',
     cost: product?.cost_centavos != null ? centavosToInput(product.cost_centavos) : '',
     stock: '0', threshold: String(product?.low_stock_threshold ?? 5),
@@ -37,6 +40,7 @@ function ProductForm({ product, onSaved, onClose }) {
     if (!f.name.trim()) e.name = 'Enter the product name.';
     else if (f.name.trim().length > 120) e.name = 'Name is too long (120 characters max).';
     if (f.barcode.trim().length > 64) e.barcode = 'Too long (64 characters max).';
+    if (f.category.trim().length > 50) e.category = 'Category is too long (50 characters max).';
     const price = parsePesos(f.price);
     if (price === null || price < 1) e.price = 'Enter a selling price like 12 or 12.50.';
     const cost = parsePesos(f.cost);
@@ -58,6 +62,7 @@ function ProductForm({ product, onSaved, onClose }) {
       if (imageFile) uploadedPath = await uploadProductImage(imageFile);
       const common = {
         name: f.name.trim(), barcode: f.barcode.trim() || null, price_centavos: price,
+        category: f.category.trim() || 'Other',
         cost_centavos: cost, low_stock_threshold: Number(f.threshold),
         image_path: uploadedPath ?? product?.image_path ?? null,
       };
@@ -91,6 +96,8 @@ function ProductForm({ product, onSaved, onClose }) {
         {formError && <div className="alert alert-error">{formError}</div>}
         <Field id="name" error={errors.name} label="Product name"><input id="name" className={cls('name')} value={f.name} onChange={set('name')} /></Field>
         <Field id="barcode" error={errors.barcode} label="Barcode / SKU (optional)"><input id="barcode" className={cls('barcode')} value={f.barcode} onChange={set('barcode')} /></Field>
+        <Field id="category" error={errors.category} label="Category"><input id="category" list="product-categories" className={cls('category')} value={f.category} onChange={set('category')} />
+          <datalist id="product-categories">{CATEGORIES.map((category) => <option key={category} value={category} />)}</datalist></Field>
         <Field id="image" error={errors.image} label="Product image" hint="Optional. JPG, PNG, or WebP; maximum 5 MB.">
           <input id="image" type="file" accept={PRODUCT_IMAGE_TYPES.join(',')} className="file-input file-input-bordered w-full"
             onChange={(e) => {
@@ -129,9 +136,10 @@ export default function Products() {
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
   const [status, setStatus] = useState('active');
+  const [category, setCategory] = useState('');
   const [page, setPage] = useState(1);
   const pageSize = 15;
-  const list = useFetch(() => api(`/api/products?page=${page}&pageSize=${pageSize}&status=${status}&search=${encodeURIComponent(q)}`), [page, status, q]);
+  const list = useFetch(() => api(`/api/products?page=${page}&pageSize=${pageSize}&status=${status}&category=${encodeURIComponent(category)}&search=${encodeURIComponent(q)}`), [page, status, category, q]);
   const [editing, setEditing] = useState(null);   // null | 'new' | product
   const [archiving, setArchiving] = useState(null);
   const [archiveBusy, setArchiveBusy] = useState(false);
@@ -151,7 +159,9 @@ export default function Products() {
         {isOwner && <button className="btn btn-primary" onClick={() => setEditing('new')}>+ Add product</button>}
       </div>
       <div className="grid grid-cols-12 gap-2 mb-3">
-        <div className="col-span-12 md:col-span-6"><input className="input input-bordered w-full" placeholder="Search by name or barcode…" aria-label="Search products" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></div>
+        <div className="col-span-12 md:col-span-6"><input className="input input-bordered w-full" placeholder="Search by name, barcode, or category…" aria-label="Search products" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></div>
+        <div className="col-span-12 md:col-span-3"><select className="select select-bordered w-full" aria-label="Filter by category" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
+          <option value="">All categories</option>{CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}</select></div>
         {isOwner && <div className="col-span-12 md:col-span-3"><select className="select select-bordered w-full" aria-label="Show" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
           <option value="active">Active products</option><option value="archived">Archived products</option><option value="all">All products</option></select></div>}
       </div>
@@ -159,14 +169,14 @@ export default function Products() {
       <div className="card border border-base-300 bg-base-100 shadow-sm">
         <div className="overflow-x-auto">
           <table className="table mb-0">
-            <thead><tr><th>Product</th><th>Barcode / SKU</th><th className="text-right">Price</th>{isOwner && <th className="text-right">Cost</th>}<th className="text-right">In stock</th>{isOwner && <th>Status</th>}{isOwner && <th />}</tr></thead>
+            <thead><tr><th>Product</th><th>Category</th><th>Barcode / SKU</th><th className="text-right">Price</th>{isOwner && <th className="text-right">Cost</th>}<th className="text-right">In stock</th>{isOwner && <th>Status</th>}{isOwner && <th />}</tr></thead>
             <tbody>
               {rows.map((p) => (
                 <tr key={p.id} className={p.is_active ? '' : 'text-base-content/50'}>
                   <td><div className="flex items-center gap-2">
                     {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-10 w-10 rounded object-cover" />}
                     <span>{p.name}</span>
-                  </div></td><td>{p.barcode ?? '—'}</td>
+                  </div></td><td>{p.category || 'Other'}</td><td>{p.barcode ?? '—'}</td>
                   <td className="money">{pesos(p.price_centavos)}</td>
                   {isOwner && <td className="money">{p.cost_centavos != null ? pesos(p.cost_centavos) : '—'}</td>}
                   <td className="money">{p.stock_qty} {p.is_active && p.stock_qty <= p.low_stock_threshold && <span className="badge badge-warning ms-1">{p.stock_qty === 0 ? 'Out' : 'Low'}</span>}</td>

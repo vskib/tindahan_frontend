@@ -12,6 +12,7 @@ import { ErrorAlert, Loading, Empty, Spin } from '../components/Ui.jsx';
 
 const BarcodeScanner = lazy(() => import('../components/BarcodeScanner.jsx'));
 const QUICK_CASH = [2000, 5000, 10000, 50000, 100000];   // centavos: ₱20 ₱50 ₱100 ₱500 ₱1,000
+const CATEGORIES = ['Beverages', 'Canned Goods', 'Dairy', 'Household', 'Personal Care', 'Rice & Noodles', 'Snacks', 'Other'];
 const CHECKOUT_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function readPendingAttempt(storageKey) {
@@ -40,7 +41,8 @@ export default function POS() {
   const [restoredAttempt] = useState(() => readPendingAttempt(storageKey));
   const [search, setSearch] = useState('');
   const q = useDebounced(search, 250);
-  const products = useFetch(() => api(`/api/products?pageSize=30&search=${encodeURIComponent(q)}`), [q]);
+  const [category, setCategory] = useState('');
+  const products = useFetch(() => api(`/api/products?pageSize=30&category=${encodeURIComponent(category)}&search=${encodeURIComponent(q)}`), [q, category]);
 
   const [cart, setCart] = useState(restoredAttempt?.cart ?? []);
   const [cashText, setCashText] = useState(restoredAttempt?.cashText ?? '');
@@ -186,6 +188,9 @@ export default function POS() {
             onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} />
           <button className="btn btn-outline btn-primary h-12 min-h-12 w-full shrink-0 sm:w-auto" type="button" disabled={locked} onClick={() => setScannerOpen(true)}>Scan barcode</button>
         </div>
+        <select className="select select-bordered w-full mb-3" aria-label="Filter by category" value={category} disabled={locked} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">All categories</option>{CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
+        </select>
         <ErrorAlert error={products.error} onRetry={products.reload} />
         {products.loading && !products.data && <Loading variant="grid" />}
         {products.data && list.length === 0 && <Empty>No products found.</Empty>}
@@ -195,6 +200,7 @@ export default function POS() {
               <button className="product-tile btn btn-outline btn-primary h-auto min-h-22 w-full flex-col items-start p-2 text-left" disabled={locked || p.stock_qty < 1} onClick={() => add(p)}>
                 {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-40 w-full rounded bg-white p-1 object-contain" />}
                 <div className="font-semibold">{p.name}</div>
+                <div className="text-xs text-base-content/60">{p.category || 'Other'}</div>
                 <div className="text-xl">{pesos(p.price_centavos)}</div>
                 {p.stock_qty < 1 ? <span className="badge badge-neutral">Out of stock</span>
                   : p.stock_qty <= p.low_stock_threshold ? <span className="badge badge-warning">Only {p.stock_qty} left</span>

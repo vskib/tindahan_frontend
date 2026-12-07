@@ -137,6 +137,8 @@ describe('end to end through the real backend', () => {
       await user.click(await screen.findByRole('button', { name: /add product/i }));
       await user.type(screen.getByLabelText('Product name'), name);
       await user.type(screen.getByLabelText(/barcode/i), barcode);
+      await user.clear(screen.getByLabelText('Category'));
+      await user.type(screen.getByLabelText('Category'), 'Snacks');
       await user.type(screen.getByLabelText(/selling price/i), '25.50');
       await user.type(screen.getByLabelText(/cost price/i), '18');
       await user.clear(screen.getByLabelText('Starting stock')); await user.type(screen.getByLabelText('Starting stock'), '12');
