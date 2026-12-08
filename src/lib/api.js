@@ -27,7 +27,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   try {
     res = await fetch(BASE + path, { method, headers, signal: ctrl.signal, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
-    throw new ApiError(0, 'NETWORK', 'Cannot reach the server. Check the internet connection and try again.');
+    throw new ApiError(0, 'NETWORK', 'Hindi maabot ang server. Tingnan ang koneksyon sa internet at subukang muli.');
   } finally {
     clearTimeout(timer);
   }
@@ -36,7 +36,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   if (!res.ok) {
     const e = json?.error ?? {};
     if (res.status === 401) onUnauthorized();
-    throw new ApiError(res.status, e.code ?? 'ERROR', e.message ?? 'Something went wrong. Please try again.', e.fields ?? []);
+    throw new ApiError(res.status, e.code ?? 'ERROR', e.message ?? 'Nagkaroon ng problema. Pakisubukang muli.', e.fields ?? []);
   }
   return json;
 }

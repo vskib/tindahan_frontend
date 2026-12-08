@@ -5,13 +5,13 @@ import { useAuth } from '../auth/AuthContext.jsx';
 export const navItemsFor = (role) => {
   const owner = role === 'owner';
   return [
-    ...(owner ? [{ to: '/', label: 'Dashboard', shortLabel: 'Home', icon: 'dashboard', end: true }] : []),
-    { to: '/pos', label: 'Sell (POS)', shortLabel: 'Sell', icon: 'pos' },
+    ...(owner ? [{ to: '/', label: 'Buod', shortLabel: 'Buod', icon: 'dashboard', end: true }] : []),
+    { to: '/pos', label: 'Benta (POS)', shortLabel: 'Benta', icon: 'pos' },
     { to: '/utang', label: 'Utang / Lista', shortLabel: 'Utang', icon: 'utang' },
-    { to: '/products', label: 'Products', shortLabel: 'Items', icon: 'products' },
-    ...(owner ? [{ to: '/inventory', label: 'Inventory', shortLabel: 'Stock', icon: 'inventory' }] : []),
-    { to: '/sales', label: 'Sales history', shortLabel: 'Sales', icon: 'sales' },
-    { to: '/account', label: 'Account', shortLabel: 'Account', icon: 'account' },
+    { to: '/products', label: 'Mga Produkto', shortLabel: 'Produkto', icon: 'products' },
+    ...(owner ? [{ to: '/inventory', label: 'Imbentaryo', shortLabel: 'Imbentaryo', icon: 'inventory' }] : []),
+    { to: '/sales', label: 'Kasaysayan ng Benta', shortLabel: 'Benta', icon: 'sales' },
+    { to: '/account', label: 'Aking account', shortLabel: 'Akin', icon: 'account' },
   ];
 };
 
@@ -35,9 +35,9 @@ export default function Layout() {
   const location = useLocation();
   const navItems = navItemsFor(profile.role);
   const activeItem = navItems.find((item) => item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`));
-  const firstName = profile.full_name?.trim().split(/\s+/)[0] || 'there';
+  const firstName = profile.full_name?.trim().split(/\s+/)[0] || 'kaibigan';
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const greeting = hour < 12 ? 'Magandang umaga' : hour < 18 ? 'Magandang hapon' : 'Magandang gabi';
 
   return (
     <div className="app-shell min-h-screen xl:grid xl:grid-cols-[248px_minmax(0,1fr)]">
@@ -46,8 +46,8 @@ export default function Layout() {
           <img className="h-10 w-10 shrink-0 object-contain" src="/grocery-store.png" alt="" />
           <span className="min-w-0 flex-1 whitespace-normal break-words text-base font-bold leading-tight">{profile.store_name}</span>
         </div>
-        <div className="mb-2 px-3 text-xs font-bold tracking-widest text-base-content/50">WORKSPACE</div>
-        <nav className="grid gap-1" aria-label="Main navigation">
+        <div className="mb-2 px-3 text-xs font-bold tracking-widest text-base-content/50">TINDAHAN</div>
+        <nav className="grid gap-1" aria-label="Pangunahing nabigasyon">
           {navItems.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `app-nav-link flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition hover:bg-base-200${isActive ? ' bg-primary/10 font-semibold text-primary' : ' text-base-content/70'}`}>
               <NavIcon name={item.icon} />
@@ -58,9 +58,9 @@ export default function Layout() {
         <div className="mt-auto border-t border-base-300 pt-4">
           <div className="mb-3 flex min-w-0 items-center gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 font-bold text-primary">{firstName.slice(0, 1).toUpperCase()}</span>
-            <span className="grid min-w-0 leading-tight"><strong className="truncate text-sm">{profile.full_name}</strong><small className="text-xs text-base-content/60">{profile.role === 'owner' ? 'Owner' : 'Cashier'}</small></span>
+            <span className="grid min-w-0 leading-tight"><strong className="truncate text-sm">{profile.full_name}</strong><small className="text-xs text-base-content/60">{profile.role === 'owner' ? 'May-ari' : 'Taga-benta'}</small></span>
           </div>
-          <button className="btn btn-ghost btn-sm w-full justify-between" onClick={logout}>Log out <ArrowUpRight className="size-4" aria-hidden="true" /></button>
+          <button className="btn btn-ghost btn-sm w-full justify-between" onClick={logout}>Mag-logout <ArrowUpRight className="size-4" aria-hidden="true" /></button>
         </div>
       </aside>
       <div className="min-w-0">
@@ -70,18 +70,18 @@ export default function Layout() {
               <img className="size-9 shrink-0 object-contain xl:hidden" src="/grocery-store.png" alt="" />
               <div className="min-w-0">
                 <div className="text-xs text-base-content/60">{greeting}, {firstName}</div>
-                <div className="truncate font-bold">{activeItem?.label ?? 'Workspace'}</div>
+                <div className="truncate font-bold">{activeItem?.label ?? 'Tindahan'}</div>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <div className="hidden max-w-56 items-center gap-2 truncate rounded-lg border border-base-300 bg-base-100 px-3 py-2 text-xs font-semibold sm:flex"><span className="size-2 shrink-0 rounded-full bg-success" />{profile.store_name}</div>
-              <button className="btn btn-ghost btn-sm xl:hidden" onClick={logout}>Log out</button>
+              <button className="btn btn-ghost btn-sm xl:hidden" onClick={logout}>Mag-logout</button>
             </div>
           </div>
         </header>
         <main className="app-main mx-auto w-full max-w-screen-xl px-4 pb-24 pt-5 sm:px-6 sm:pt-6 xl:px-8 xl:pb-8"><Outlet /></main>
       </div>
-      <nav className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-base-300 bg-base-100/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur xl:hidden" aria-label="Main navigation">
+      <nav className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-base-300 bg-base-100/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur xl:hidden" aria-label="Pangunahing nabigasyon">
         <div className="mx-auto flex max-w-3xl items-stretch justify-around">
           {navItems.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} aria-label={item.label} className={({ isActive }) => `app-mobile-link flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-medium leading-tight transition${isActive ? ' text-primary' : ' text-base-content/65 hover:text-base-content'}`}>

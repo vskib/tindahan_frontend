@@ -1,6 +1,6 @@
 const SkeletonBlock = ({ className = '' }) => <span className={`skeleton-block ${className}`} aria-hidden="true" />;
 
-export const Loading = ({ text = 'Loading…', variant = 'content' }) => (
+export const Loading = ({ text = 'Naglo-load…', variant = 'content' }) => (
   <div className={`skeleton-loading skeleton-${variant}`} role="status" aria-label={text}>
     <span className="sr-only">{text}</span>
     {variant === 'dashboard' ? (
@@ -22,7 +22,7 @@ export const Loading = ({ text = 'Loading…', variant = 'content' }) => (
 export const ErrorAlert = ({ error, onRetry }) => error ? (
   <div className="alert alert-error flex items-center justify-between" role="alert">
     <span>{error.message ?? String(error)}</span>
-    {onRetry && <button className="btn btn-sm btn-outline btn-error ms-3" onClick={onRetry}>Try again</button>}
+    {onRetry && <button className="btn btn-sm btn-outline btn-error ms-3" onClick={onRetry}>Subukang muli</button>}
   </div>
 ) : null;
 export const Empty = ({ children }) => <div className="text-center text-base-content/60 py-4">{children}</div>;

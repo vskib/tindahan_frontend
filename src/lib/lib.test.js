@@ -113,7 +113,7 @@ describe('misc', () => {
   it('cashiers do not get owner navigation', () => {
     const cashier = navItemsFor('cashier').map((n) => n.label);
     const owner = navItemsFor('owner').map((n) => n.label);
-    expect(cashier).toEqual(['Sell (POS)', 'Utang / Lista', 'Products', 'Sales history', 'Account']);
-    expect(owner).toEqual(expect.arrayContaining(['Dashboard', 'Inventory']));
+    expect(cashier).toEqual(['Benta (POS)', 'Utang / Lista', 'Mga Produkto', 'Kasaysayan ng Benta', 'Aking account']);
+    expect(owner).toEqual(expect.arrayContaining(['Buod', 'Imbentaryo']));
   });
 });

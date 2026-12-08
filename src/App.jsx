@@ -16,12 +16,12 @@ import Utang from './pages/Utang.jsx';
 function RequireAuth() {
   const { status, message, retry } = useAuth();
   const location = useLocation();
-  if (status === 'loading') return <div className="mx-auto w-full px-4 py-5"><Loading text="Starting…" variant="detail" /></div>;
+  if (status === 'loading') return <div className="mx-auto w-full px-4 py-5"><Loading text="Nagsisimula…" variant="detail" /></div>;
   if (status === 'anon') return location.pathname === '/' ? <Landing /> : <Navigate to="/login" replace />;
   if (status === 'error') return (
     <div className="mx-auto w-full px-4 py-5 text-center">
       <div className="alert alert-error inline-block">{message}</div>
-      <div><button className="btn btn-primary" onClick={retry}>Try again</button></div>
+      <div><button className="btn btn-primary" onClick={retry}>Subukang muli</button></div>
     </div>
   );
   return <Layout />;
@@ -34,7 +34,7 @@ function RequireOwner() {
 const Home = () => (useAuth().isOwner ? <Dashboard /> : <Navigate to="/pos" replace />);
 
 export default function App() {
-  if (configError) return <div className="mx-auto w-full px-4 py-5"><div className="alert alert-error"><strong>Setup incomplete.</strong> {configError}</div></div>;
+  if (configError) return <div className="mx-auto w-full px-4 py-5"><div className="alert alert-error"><strong>Hindi kumpleto ang setup.</strong> {configError}</div></div>;
   return (
     <HashRouter>
       <AuthProvider>

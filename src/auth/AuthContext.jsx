@@ -54,7 +54,7 @@ export function AuthProvider({ children }) {
     setRememberSession(rememberMe);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     // Deliberately vague: do not reveal whether the email exists.
-    if (error) throw new Error(error.status === 429 ? 'Too many attempts. Please wait a few minutes and try again.' : 'Incorrect email or password.');
+    if (error) throw new Error(error.status === 429 ? 'Masyadong maraming pagsubok. Maghintay muna ng ilang minuto bago sumubok muli.' : 'Mali ang email o password.');
   }, []);
   const logout = useCallback(async () => { await supabase.auth.signOut(); }, []);
   const retry = useCallback(async () => {

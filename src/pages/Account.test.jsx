@@ -20,19 +20,19 @@ describe('Account permissions', () => {
   it('explains owner access and identifies the signed-in role', () => {
     setAuth('owner');
     render(<Account />);
-    expect(screen.getByText('Store permissions')).toBeInTheDocument();
-    expect(screen.getByText('Manage products and stock')).toBeInTheDocument();
-    expect(screen.getByText('View store-wide sales and reports')).toBeInTheDocument();
-    expect(screen.getByText('Your role')).toBeInTheDocument();
-    expect(screen.getByText('Staff accounts')).toBeInTheDocument();
+    expect(screen.getByText('Mga pahintulot sa tindahan')).toBeInTheDocument();
+    expect(screen.getByText('Mamahala ng mga produkto at stock')).toBeInTheDocument();
+    expect(screen.getByText('Tingnan ang lahat ng benta at ulat ng tindahan')).toBeInTheDocument();
+    expect(screen.getByText('Iyong tungkulin')).toBeInTheDocument();
+    expect(screen.getByText('Mga account ng tauhan')).toBeInTheDocument();
   });
 
   it('explains cashier access without showing owner staff controls', () => {
     setAuth('cashier');
     render(<Account />);
-    expect(screen.getByText('Process sales and print receipts')).toBeInTheDocument();
-    expect(screen.getByText('View your own sales history')).toBeInTheDocument();
-    expect(screen.getByText('Your role')).toBeInTheDocument();
-    expect(screen.queryByText('Staff accounts')).not.toBeInTheDocument();
+    expect(screen.getByText('Magproseso ng benta at mag-print ng resibo')).toBeInTheDocument();
+    expect(screen.getByText('Tingnan ang sarili mong kasaysayan ng benta')).toBeInTheDocument();
+    expect(screen.getByText('Iyong tungkulin')).toBeInTheDocument();
+    expect(screen.queryByText('Mga account ng tauhan')).not.toBeInTheDocument();
   });
 });

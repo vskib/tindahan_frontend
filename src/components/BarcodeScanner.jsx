@@ -5,15 +5,15 @@ import { Loading } from './Ui.jsx';
 
 const cameraError = (error) => {
   if (error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError') {
-    return 'Camera access was denied. Allow camera access in your browser settings, then try again.';
+    return 'Hindi pinayagan ang camera. Payagan ang camera sa settings ng browser, saka subukang muli.';
   }
   if (error?.name === 'NotFoundError' || error?.name === 'DevicesNotFoundError') {
-    return 'No camera was found on this device.';
+    return 'Walang nakitang camera sa device na ito.';
   }
   if (error?.name === 'NotReadableError' || error?.name === 'TrackStartError') {
-    return 'The camera is already in use. Close other apps using it and try again.';
+    return 'Ginagamit na ng ibang app ang camera. Isara ang ibang app at subukang muli.';
   }
-  return 'Could not start the camera. Check camera permissions and try again.';
+  return 'Hindi mabuksan ang camera. Tingnan ang pahintulot nito at subukang muli.';
 };
 
 export default function BarcodeScanner({ onClose, onScan }) {
@@ -33,10 +33,10 @@ export default function BarcodeScanner({ onClose, onScan }) {
     const start = async () => {
       try {
         if (!window.isSecureContext) {
-          throw new Error('Camera access requires a secure connection (HTTPS).');
+          throw new Error('Kailangan ng ligtas na koneksyon (HTTPS) para magamit ang camera.');
         }
         if (!navigator.mediaDevices?.getUserMedia) {
-          throw new Error('Camera scanning is not supported by this browser.');
+          throw new Error('Hindi suportado ng browser na ito ang pag-scan gamit ang camera.');
         }
         const controls = await reader.decodeFromVideoDevice(undefined, videoRef.current, (result) => {
           if (!active || !result || scanned) return;
@@ -52,8 +52,8 @@ export default function BarcodeScanner({ onClose, onScan }) {
       } catch (e) {
         if (active) {
           const reason = typeof e?.message === 'string' ? e.message : '';
-          setError(reason === 'Camera access requires a secure connection (HTTPS).'
-            || reason === 'Camera scanning is not supported by this browser.'
+          setError(reason === 'Kailangan ng ligtas na koneksyon (HTTPS) para magamit ang camera.'
+            || reason === 'Hindi suportado ng browser na ito ang pag-scan gamit ang camera.'
             ? reason
             : cameraError(e));
           setStarting(false);
@@ -70,11 +70,11 @@ export default function BarcodeScanner({ onClose, onScan }) {
   }, []);
 
   return (
-    <Modal title="Scan product barcode" onClose={onClose}
-      footer={<button className="btn btn-primary" onClick={onClose}>Close</button>}>
-      <p className="text-base-content/60">Point the rear camera at a product barcode.</p>
-      {starting && !error && <Loading text="Starting camera…" />}
-      <video ref={videoRef} className="w-full rounded-md bg-neutral" style={{ maxHeight: '60vh', objectFit: 'cover' }} aria-label="Camera barcode preview" />
+    <Modal title="I-scan ang barcode ng produkto" onClose={onClose}
+      footer={<button className="btn btn-primary" onClick={onClose}>Isara</button>}>
+      <p className="text-base-content/60">Itapat ang camera sa likod ng device sa barcode ng produkto.</p>
+      {starting && !error && <Loading text="Binubuksan ang camera…" />}
+      <video ref={videoRef} className="w-full rounded-md bg-neutral" style={{ maxHeight: '60vh', objectFit: 'cover' }} aria-label="Preview ng camera para sa barcode" />
       {error && <div className="alert alert-error mt-3 mb-0" role="alert">{error}</div>}
     </Modal>
   );

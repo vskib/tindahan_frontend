@@ -10,8 +10,8 @@ import { Empty, ErrorAlert, Loading, Spin } from '../components/Ui.jsx';
 
 const ADJUST_REASONS = ['new_delivery', 'damaged', 'expired', 'stock_count_correction', 'other'];
 const LABEL = {
-  new_delivery: 'Quantity received', damaged: 'Quantity damaged (removed)', expired: 'Quantity expired (removed)',
-  stock_count_correction: 'Actual counted quantity', other: 'Quantity',
+  new_delivery: 'Dami ng natanggap', damaged: 'Dami ng nasira (inalis)', expired: 'Dami ng nag-expire (inalis)',
+  stock_count_correction: 'Aktuwal na bilang', other: 'Dami',
 };
 
 function AdjustModal({ product, onClose, onSaved, initialReason = 'new_delivery' }) {
@@ -37,9 +37,9 @@ function AdjustModal({ product, onClose, onSaved, initialReason = 'new_delivery'
   }
   const after = delta !== null ? current + delta : null;
   let problem = null;
-  if (qty !== '' && n === null) problem = 'Enter a whole number.';
-  else if (delta === 0) problem = 'That is the same as the current stock.';
-  else if (after !== null && after < 0) problem = `That would make stock negative (only ${current} in stock).`;
+  if (qty !== '' && n === null) problem = 'Maglagay ng buong numero.';
+  else if (delta === 0) problem = 'Kapareho ito ng kasalukuyang stock.';
+  else if (after !== null && after < 0) problem = `Magiging negatibo ang stock (${current} na lang ang kasalukuyang stock).`;
   else if (reason === 'other' && !note.trim()) problem = null;
   const needsNote = reason === 'other' && !note.trim();
   const canSave = delta !== null && delta !== 0 && !problem && !needsNote && !busy;
@@ -52,7 +52,7 @@ function AdjustModal({ product, onClose, onSaved, initialReason = 'new_delivery'
         if (latest.stock_qty !== current || latest.updated_at !== currentProduct?.updated_at) {
           setRefreshedProduct(latest);
           setQty('');
-          setError('Stock changed while this count was open. Check the shelf again, then enter the actual quantity using the updated system stock. Nothing was saved.');
+          setError('Nagbago ang stock habang bukas ang bilang na ito. Tingnan muli ang estante at ilagay ang aktuwal na dami batay sa bagong bilang ng system. Walang na-save.');
           setBusy(false);
           return;
         }
@@ -62,29 +62,29 @@ function AdjustModal({ product, onClose, onSaved, initialReason = 'new_delivery'
     } catch (e) { setError(e.message); setBusy(false); }
   };
   return (
-    <Modal title={`${reason === 'stock_count_correction' ? 'Count stock' : 'Adjust stock'}: ${product.name}`} onClose={onClose}
-      footer={<><button className="btn btn-outline btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
-        <button className="btn btn-primary" onClick={save} disabled={!canSave}>{busy && <Spin />}Save</button></>}>
+    <Modal title={`${reason === 'stock_count_correction' ? 'Bilangin ang stock' : 'Ayusin ang stock'}: ${product.name}`} onClose={onClose}
+      footer={<><button className="btn btn-outline btn-secondary" onClick={onClose} disabled={busy}>Kanselahin</button>
+        <button className="btn btn-primary" onClick={save} disabled={!canSave}>{busy && <Spin />}I-save</button></>}>
       {fresh.loading && !fresh.data ? <Loading variant="detail" /> : <ErrorAlert error={fresh.error} onRetry={fresh.reload} />}
-      {current !== null && <p>System stock: <strong>{current}</strong>{reason === 'stock_count_correction' && ' · Enter the actual quantity counted.'}</p>}
+      {current !== null && <p>Kasalukuyang stock sa system: <strong>{current}</strong>{reason === 'stock_count_correction' && ' · Ilagay ang aktuwal na bilang.'}</p>}
       {error && <div className="alert alert-error">{error}</div>}
-      <div className="mb-3"><label className="label-text block font-medium" htmlFor="reason">Reason</label>
+      <div className="mb-3"><label className="label-text block font-medium" htmlFor="reason">Dahilan</label>
         <select id="reason" className="select select-bordered" value={reason} disabled={busy} onChange={(e) => setReason(e.target.value)}>
           {ADJUST_REASONS.map((r) => <option key={r} value={r}>{REASONS[r]}</option>)}</select></div>
-      {reason === 'other' && <div className="mb-3"><label className="label-text block font-medium" htmlFor="dir">Direction</label>
-        <select id="dir" className="select select-bordered" value={dir} disabled={busy} onChange={(e) => setDir(e.target.value)}><option value="add">Add to stock</option><option value="remove">Remove from stock</option></select></div>}
+      {reason === 'other' && <div className="mb-3"><label className="label-text block font-medium" htmlFor="dir">Gagawin</label>
+        <select id="dir" className="select select-bordered" value={dir} disabled={busy} onChange={(e) => setDir(e.target.value)}><option value="add">Idagdag sa stock</option><option value="remove">Alisin sa stock</option></select></div>}
       <div className="mb-3"><label className="label-text block font-medium" htmlFor="qty">{LABEL[reason]}</label>
         <input id="qty" className={`input input-bordered w-full ${problem ? 'input-error' : ''}`} inputMode="numeric" disabled={busy} value={qty} onChange={(e) => { setQty(e.target.value); setError(null); }} />
         {problem && <div className="text-sm text-error">{problem}</div>}</div>
-      <div className="mb-3"><label className="label-text block font-medium" htmlFor="note">Note {reason === 'other' ? '(required)' : '(optional)'}</label>
+      <div className="mb-3"><label className="label-text block font-medium" htmlFor="note">Paalala {reason === 'other' ? '(kailangan)' : '(opsyonal)'}</label>
         <input id="note" className="input input-bordered w-full" maxLength={500} disabled={busy} value={note} onChange={(e) => setNote(e.target.value)} /></div>
-      {after !== null && !problem && delta !== 0 && <div className="alert alert-info mb-0">Stock will change from <strong>{current}</strong> to <strong>{after}</strong> ({delta > 0 ? '+' : ''}{delta}).</div>}
+      {after !== null && !problem && delta !== 0 && <div className="alert alert-info mb-0">Magbabago ang stock mula <strong>{current}</strong> tungo sa <strong>{after}</strong> ({delta > 0 ? '+' : ''}{delta}).</div>}
     </Modal>
   );
 }
 
 function UnpackModal({ product, onClose, onSaved }) {
-  const [packLabel, setPackLabel] = useState('box');
+  const [packLabel, setPackLabel] = useState('kahon');
   const [packCount, setPackCount] = useState('1');
   const [unitsPerPack, setUnitsPerPack] = useState('');
   const [busy, setBusy] = useState(false);
@@ -99,26 +99,26 @@ function UnpackModal({ product, onClose, onSaved }) {
     try {
       await api(`/api/products/${product.id}/stock-adjustments`, {
         method: 'POST',
-        body: { delta: totalUnits, reason: 'new_delivery', note: `Unpacked ${count} ${packLabel.trim()} × ${units} pieces = ${totalUnits} pieces` },
+        body: { delta: totalUnits, reason: 'new_delivery', note: `Binuksan ang ${count} ${packLabel.trim()} × ${units} piraso = ${totalUnits} piraso` },
       });
       onSaved();
     } catch (e) { setError(e.message); setBusy(false); }
   };
   return (
-    <Modal title={`Unpack / convert · ${product.name}`} onClose={() => !busy && onClose()}
-      footer={<><button className="btn btn-outline btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
-        <button className="btn btn-primary" onClick={save} disabled={!valid || busy}>{busy && <Spin />}Add converted stock</button></>}>
-      <p className="text-sm text-base-content/60">Enter the wholesale delivery and pieces per pack. Stock is recorded in retail pieces, with the conversion noted in movement history.</p>
+    <Modal title={`Buksan / i-convert · ${product.name}`} onClose={() => !busy && onClose()}
+      footer={<><button className="btn btn-outline btn-secondary" onClick={onClose} disabled={busy}>Kanselahin</button>
+        <button className="btn btn-primary" onClick={save} disabled={!valid || busy}>{busy && <Spin />}Idagdag ang na-convert na stock</button></>}>
+      <p className="text-sm text-base-content/60">Ilagay ang natanggap na panindang pakyawan at dami ng piraso sa bawat pakete. Itatala ang stock bilang tinging piraso at ang conversion sa kasaysayan ng galaw.</p>
       {error && <div role="alert" className="alert alert-error mb-3">{error}</div>}
       <div className="grid grid-cols-12 gap-3">
-        <div className="col-span-6"><label className="label-text mb-1 block font-medium" htmlFor="unpack-count">Packs / boxes</label>
+        <div className="col-span-6"><label className="label-text mb-1 block font-medium" htmlFor="unpack-count">Bilang ng pakete / kahon</label>
           <input id="unpack-count" className="input input-bordered w-full" inputMode="numeric" value={packCount} onChange={(e) => setPackCount(e.target.value)} /></div>
-        <div className="col-span-6"><label className="label-text mb-1 block font-medium" htmlFor="unpack-label">Pack type</label>
+        <div className="col-span-6"><label className="label-text mb-1 block font-medium" htmlFor="unpack-label">Uri ng pakete</label>
           <input id="unpack-label" className="input input-bordered w-full" value={packLabel} onChange={(e) => setPackLabel(e.target.value)} maxLength={40} /></div>
-        <div className="col-span-12"><label className="label-text mb-1 block font-medium" htmlFor="unpack-units">Retail pieces per pack</label>
+        <div className="col-span-12"><label className="label-text mb-1 block font-medium" htmlFor="unpack-units">Tingiting piraso kada pakete</label>
           <input id="unpack-units" className="input input-bordered w-full" inputMode="numeric" value={unitsPerPack} onChange={(e) => setUnitsPerPack(e.target.value)} /></div>
       </div>
-      <div className="mt-3 rounded-lg bg-primary/5 p-3 text-sm">Stock added: <strong className="tabular-nums">{valid ? totalUnits : 0} pieces</strong></div>
+      <div className="mt-3 rounded-lg bg-primary/5 p-3 text-sm">Idinagdag sa stock: <strong className="tabular-nums">{valid ? totalUnits : 0} piraso</strong></div>
     </Modal>
   );
 }
@@ -136,41 +136,41 @@ function StockTab() {
   const rows = list.data?.data ?? [];
   return (
     <>
-      <div className="inventory-kpis" aria-label="Inventory summary">
-        <div className="inventory-kpi"><div className="inventory-kpi-label">Total products</div><div className="inventory-kpi-value">{list.data?.total ?? '—'}</div></div>
-        <div className="inventory-kpi"><div className="inventory-kpi-label">Low stock alerts</div><div className="inventory-kpi-value">{low.data?.total ?? '—'}</div></div>
+      <div className="inventory-kpis" aria-label="Buod ng imbentaryo">
+        <div className="inventory-kpi"><div className="inventory-kpi-label">Kabuuang produkto</div><div className="inventory-kpi-value">{list.data?.total ?? '—'}</div></div>
+        <div className="inventory-kpi"><div className="inventory-kpi-label">Babala: kaunti na ang stock</div><div className="inventory-kpi-value">{low.data?.total ?? '—'}</div></div>
       </div>
       <div className="card mb-3 border border-base-300 bg-base-100 shadow-sm">
-        <div className="flex items-center gap-2 border-b border-base-300 bg-base-100 px-4 py-3"><TriangleAlert className="size-4 text-warning" aria-hidden="true" /><strong>Low stock</strong> {low.data && <span className="badge badge-warning ms-1">{low.data.total}</span>}</div>
+        <div className="flex items-center gap-2 border-b border-base-300 bg-base-100 px-4 py-3"><TriangleAlert className="size-4 text-warning" aria-hidden="true" /><strong>Kaunti na ang stock</strong> {low.data && <span className="badge badge-warning ms-1">{low.data.total}</span>}</div>
         <div className="card-body">
           <ErrorAlert error={low.error} onRetry={low.reload} />
-          {low.data && low.data.data.length === 0 && <span className="text-success">All products are above their low-stock level. ✔</span>}
+          {low.data && low.data.data.length === 0 && <span className="text-success">Sapat pa ang stock ng lahat ng produkto. ✔</span>}
           <div className="flex flex-wrap gap-2">
-            {low.data?.data.map((p) => <button key={p.id} className="btn btn-sm btn-outline btn-warning text-base-content" onClick={() => setAdjusting(p)}>{p.name}: <strong>{p.stock_qty}</strong> left</button>)}
+            {low.data?.data.map((p) => <button key={p.id} className="btn btn-sm btn-outline btn-warning text-base-content" onClick={() => setAdjusting(p)}>{p.name}: <strong>{p.stock_qty}</strong> na lang</button>)}
           </div>
         </div>
       </div>
-      <input className="input input-bordered w-full mb-3" placeholder="Search products to adjust…" aria-label="Search products" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+      <input className="input input-bordered w-full mb-3" placeholder="Maghanap ng produktong aayusin…" aria-label="Maghanap ng produkto" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
       <ErrorAlert error={list.error} onRetry={list.reload} />
       <div className="card border border-base-300 bg-base-100 shadow-sm"><div className="inventory-table-scroll overflow-x-auto">
-        <table className="table mb-0"><thead><tr><th>Product</th><th>SKU / Barcode</th><th>Category</th><th className="text-right">In stock</th><th className="text-right">Warn at</th><th className="text-right">Puhunan</th><th className="text-right">Sale price</th><th className="text-right">Actions</th></tr></thead>
+        <table className="table mb-0"><thead><tr><th>Produkto</th><th>SKU / Barcode</th><th>Kategorya</th><th className="text-right">Nasa stock</th><th className="text-right">Babalaan kapag</th><th className="text-right">Puhunan</th><th className="text-right">Presyo ng benta</th><th className="text-right">Mga aksyon</th></tr></thead>
           <tbody>{rows.map((p) => (
             <tr key={p.id}><td className="font-semibold">{p.name}</td><td className="tabular-nums text-sm text-base-content/65">{p.barcode ?? '—'}</td><td>{p.category || '—'}</td>
               <td className="money">{p.stock_qty} {p.stock_qty === 0
-                ? <span className="badge inventory-status-out ms-1">Out</span>
+                ? <span className="badge inventory-status-out ms-1">Ubos</span>
                 : p.stock_qty <= p.low_stock_threshold
-                  ? <span className="badge inventory-status-low ms-1">Low</span>
-                  : <span className="badge inventory-status-in ms-1">In stock</span>}</td>
+                  ? <span className="badge inventory-status-low ms-1">Kaunti</span>
+                  : <span className="badge inventory-status-in ms-1">May stock</span>}</td>
               <td className="money">{p.low_stock_threshold}</td>
               <td className="money">{p.cost_centavos == null ? '—' : pesos(p.cost_centavos)}</td>
               <td className="money">{pesos(p.price_centavos)}</td>
               <td className="text-right whitespace-nowrap">
-                <button className="btn btn-sm btn-outline btn-primary me-1" onClick={() => setAdjusting({ ...p, count: true })}>Count stock</button>
-                <button className="btn btn-sm btn-outline btn-secondary me-1" onClick={() => setUnpacking(p)}>Unpack to pieces</button>
-                <button className="btn btn-sm btn-primary" onClick={() => setAdjusting(p)}>Add / adjust stock</button>
+                <button className="btn btn-sm btn-outline btn-primary me-1" onClick={() => setAdjusting({ ...p, count: true })}>Bilangin ang stock</button>
+                <button className="btn btn-sm btn-outline btn-secondary me-1" onClick={() => setUnpacking(p)}>Buksan bilang piraso</button>
+                <button className="btn btn-sm btn-primary" onClick={() => setAdjusting(p)}>Magdagdag / mag-ayos ng stock</button>
               </td></tr>))}</tbody></table></div>
         {list.loading && !list.data && <Loading variant="table" />}
-        {list.data && rows.length === 0 && <Empty>No products found.</Empty>}
+        {list.data && rows.length === 0 && <Empty>Walang nakitang produkto.</Empty>}
         <div className="border-t border-base-300 px-4 py-3"><Pagination page={page} pageSize={pageSize} total={list.data?.total ?? 0} onPage={setPage} /></div></div>
       {adjusting && <AdjustModal product={adjusting} initialReason={adjusting.count ? 'stock_count_correction' : 'new_delivery'} onClose={() => setAdjusting(null)} onSaved={done} />}
       {unpacking && <UnpackModal product={unpacking} onClose={() => setUnpacking(null)} onSaved={done} />}
@@ -187,13 +187,13 @@ function HistoryTab() {
     <>
       <ErrorAlert error={list.error} onRetry={list.reload} />
       <div className="card border border-base-300 bg-base-100 shadow-sm"><div className="inventory-table-scroll overflow-x-auto">
-        <table className="table table-xs mb-0"><thead><tr><th>When</th><th>Product</th><th className="text-right">Change</th><th className="text-right">Stock after</th><th>Reason</th><th>Note</th><th>By</th></tr></thead>
+        <table className="table table-xs mb-0"><thead><tr><th>Kailan</th><th>Produkto</th><th className="text-right">Pagbabago</th><th className="text-right">Stock pagkatapos</th><th>Dahilan</th><th>Paalala</th><th>Gumawa</th></tr></thead>
           <tbody>{rows.map((m) => (
             <tr key={m.id}><td className="whitespace-nowrap">{formatDateTime(m.created_at)}</td><td>{m.product?.name}</td>
               <td className={`money font-semibold ${m.delta > 0 ? 'text-success' : 'text-error'}`}>{m.delta > 0 ? '+' : ''}{m.delta}</td>
               <td className="money">{m.qty_after}</td><td>{REASONS[m.reason] ?? m.reason}</td><td>{m.note ?? ''}</td><td>{m.user?.full_name}</td></tr>))}</tbody></table></div>
         {list.loading && !list.data && <Loading variant="table" />}
-        {list.data && rows.length === 0 && <Empty>No stock movements yet.</Empty>}
+        {list.data && rows.length === 0 && <Empty>Wala pang galaw sa stock.</Empty>}
         <div className="border-t border-base-300 px-4 py-3"><Pagination page={page} pageSize={pageSize} total={list.data?.total ?? 0} onPage={setPage} /></div></div>
     </>
   );
@@ -203,10 +203,10 @@ export default function Inventory() {
   const [tab, setTab] = useState('stock');
   return (
     <>
-      <div className="inventory-heading"><h1>Inventory</h1><p>Keep stock levels accurate and review every movement.</p></div>
+      <div className="inventory-heading"><h1>Imbentaryo</h1><p>Panatilihing tama ang bilang ng stock at suriin ang bawat galaw nito.</p></div>
       <div className="tabs tabs-border mb-3" role="tablist">
-        <button className={`tab ${tab === 'stock' ? 'tab-active' : ''}`} role="tab" aria-selected={tab === 'stock'} onClick={() => setTab('stock')}>Stock levels</button>
-        <button className={`tab ${tab === 'history' ? 'tab-active' : ''}`} role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>Movement history</button>
+        <button className={`tab ${tab === 'stock' ? 'tab-active' : ''}`} role="tab" aria-selected={tab === 'stock'} onClick={() => setTab('stock')}>Antas ng stock</button>
+        <button className={`tab ${tab === 'history' ? 'tab-active' : ''}`} role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>Kasaysayan ng galaw</button>
       </div>
       {tab === 'stock' ? <StockTab /> : <HistoryTab />}
     </>

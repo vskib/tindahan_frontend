@@ -1,0 +1,44 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+
+const { useFetchMock } = vi.hoisted(() => ({ useFetchMock: vi.fn() }));
+vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: () => ({ profile: { id: 'test-user' } }) }));
+vi.mock('../lib/hooks.js', () => ({
+  useDebounced: (value) => value,
+  useFetch: useFetchMock,
+}));
+
+import POS from './POS.jsx';
+
+describe('POS product cards', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    useFetchMock.mockReset();
+  });
+
+  it('shows product name, category, price, and stock together when a barcode is also present', () => {
+    const product = {
+      id: 'product-1',
+      name: 'Mahabang Pangalan ng Produktong Dapat Buong Makita',
+      barcode: '123456789',
+      category: 'Meryenda',
+      price_centavos: 4000,
+      stock_qty: 3,
+      low_stock_threshold: 1,
+      sale_mode: 'individual',
+    };
+    useFetchMock
+      .mockReturnValueOnce({ data: { data: [product] }, loading: false, error: null })
+      .mockReturnValueOnce({ data: { data: [] }, loading: false, error: null })
+      .mockReturnValueOnce({ data: { data: [] }, loading: false, error: null });
+
+    render(<POS />);
+
+    const name = screen.getByText(product.name);
+    const card = name.closest('.pos-product-card');
+    expect(card).toHaveTextContent('Meryenda');
+    expect(card).toHaveTextContent('₱40.00');
+    expect(card).toHaveTextContent('3 ang stock');
+    expect(card).not.toHaveTextContent('SKU 123456789');
+  });
+});

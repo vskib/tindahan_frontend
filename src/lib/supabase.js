@@ -5,7 +5,7 @@ const url = import.meta.env.VITE_SUPABASE_URL;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 export const configError = !url || !anonKey || !import.meta.env.VITE_API_URL
-  ? 'Missing VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY or VITE_API_URL. See frontend/.env.example.'
+  ? 'Wala ang VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY o VITE_API_URL. Tingnan ang frontend/.env.example.'
   : null;
 
 const authStorage = createAuthStorage(window.localStorage, window.sessionStorage);
