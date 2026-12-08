@@ -28,10 +28,17 @@ describe('POS product cards', () => {
       low_stock_threshold: 1,
       sale_mode: 'individual',
     };
-    useFetchMock
-      .mockReturnValueOnce({ data: { data: [product] }, loading: false, error: null })
-      .mockReturnValueOnce({ data: { data: [] }, loading: false, error: null })
-      .mockReturnValueOnce({ data: { data: [] }, loading: false, error: null });
+    const fetchStates = [
+      { data: { data: [product] }, loading: false, error: null, reload: vi.fn() },
+      { data: { data: [] }, loading: false, error: null, reload: vi.fn() },
+      { data: { data: [] }, loading: false, error: null, reload: vi.fn() },
+      { data: { data: {
+        opening_cash_centavos: 0, counted_cash_centavos: null, cash_sales_centavos: 0,
+        hulog_cash_centavos: 0, cash_expenses_centavos: 0, expected_cash_centavos: 0,
+        ewallet_sales_centavos: 0, utang_charged_centavos: 0,
+      } }, loading: false, error: null, reload: vi.fn() },
+    ];
+    useFetchMock.mockImplementation(() => fetchStates[(useFetchMock.mock.calls.length - 1) % fetchStates.length]);
 
     render(<POS />);
 

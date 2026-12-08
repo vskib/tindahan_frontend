@@ -7,6 +7,7 @@ import { useDebounced, useFetch } from '../lib/hooks.js';
 import { addCustomItem, addProduct, setQty, removeLine, cartTotal, cartCount, toCheckoutItems } from '../lib/cart.js';
 import { pesos, parsePesos, centavosToInput } from '../lib/money.js';
 import { productImageUrl } from '../lib/productImages.js';
+import CashDrawer from '../components/CashDrawer.jsx';
 import Receipt from '../components/Receipt.jsx';
 import Modal from '../components/Modal.jsx';
 import { ErrorAlert, Loading, Empty, Spin } from '../components/Ui.jsx';
@@ -246,6 +247,7 @@ export default function POS() {
       setPhase('done');
       saveFastItems(attempt.current?.cart ?? cart);
       products.reload();
+      window.dispatchEvent(new Event('cash-drawer-update'));
     } catch (e) {
       if (isAmbiguous(e)) {
         setPhase('unknown');             // keep the key; do NOT let the cashier start over blindly
@@ -265,7 +267,7 @@ export default function POS() {
     setChecking(true); setMessage(null);
     try {
       const r = await api(`/api/checkout/${attempt.current.key}`);
-      if (r.committed) { saveFastItems(attempt.current.cart); clearAttempt(); setReceipt(r.receipt); setPhase('done'); products.reload(); }
+      if (r.committed) { saveFastItems(attempt.current.cart); clearAttempt(); setReceipt(r.receipt); setPhase('done'); products.reload(); window.dispatchEvent(new Event('cash-drawer-update')); }
       else setMessage({ kind: 'warning', text: 'This sale was NOT saved. It is safe to retry the same sale.' });
     } catch (e) {
       setMessage({ kind: 'danger', text: `Still unable to confirm: ${e.message}` });
@@ -295,6 +297,7 @@ export default function POS() {
       <div><h1>Sell</h1><p>Find products, build an order, and complete the sale.</p></div>
       <span className="pos-live">Ready to sell</span>
     </div>
+    <CashDrawer />
     <div className="pos-workspace grid grid-cols-12">
       <section className="pos-product-panel col-span-12 lg:col-span-8" aria-label="Product catalog">
         <div className="mb-3 flex w-full flex-col gap-2 sm:flex-row sm:items-stretch">

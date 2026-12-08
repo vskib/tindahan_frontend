@@ -98,6 +98,22 @@
 .app-shell .input, .app-shell .select, .app-shell .btn { border-radius: .625rem; }
 .app-shell .btn { min-height: 2.5rem; font-weight: 650; }
 .app-shell input[inputmode="numeric"], .app-shell input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
+
+@media print {
+  body * { visibility: hidden !important; }
+  .sales-report-print, .sales-report-print * { visibility: visible !important; }
+  .sales-report-print {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 1rem !important;
+    color: #0f172a !important;
+    background: #fff !important;
+  }
+  .report-hide-print { display: none !important; }
+}
 .app-shell .input:focus, .app-shell .select:focus {
   border-color: #166534;
   outline: 3px solid rgb(22 101 52 / .15);

@@ -6,8 +6,8 @@ const sections = [
     title: 'Getting Started & Dashboard (Buod)',
     intro: 'Start each day by signing in with your store account. The dashboard gives you a quick view of how the tindahan is doing.',
     bullets: [
-      'Check daily sales (Benta) to see the money recorded for the day.',
-      'Review low-stock and out-of-stock alerts so popular items are ready for customers.',
+      'Set starting counter cash (Puhunan sa Kaha), check expected cash, and enter the physical cash count when closing.',
+      'Check daily sales (Benta), low-stock, and out-of-stock alerts so popular items are ready for customers.',
       'Check the store status before serving customers. If you cannot sign in, ask the store owner to confirm your account.',
     ],
   },
@@ -44,7 +44,7 @@ const sections = [
   },
   {
     title: 'Sales History & Account (Kasaysayan ng Benta)',
-    intro: 'Use sales history to look up completed transactions and receipts after checkout.',
+    intro: 'Look up completed transactions by date, then generate a Today, This Week, This Month, or custom report preview and download a PDF.',
     bullets: [
       'Review past receipts and transactions by date, and open a sale to confirm its items and payment details.',
       'Use the Account page to manage store owner account details. Keep sign-in information private and ask the owner for help when account access needs to change.',

@@ -9,6 +9,7 @@ import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import Receipt from '../components/Receipt.jsx';
 import { Empty, ErrorAlert, Loading } from '../components/Ui.jsx';
+import SalesReportModal from '../components/SalesReportModal.jsx';
 
 const weekStart = (ymd) => {
   const weekday = new Date(`${ymd}T00:00:00Z`).getUTCDay();
@@ -60,12 +61,14 @@ function SaleDetail({ id, onClose }) {
 }
 
 export default function Sales() {
-  const { isOwner } = useAuth();
+  const { isOwner, profile } = useAuth();
   const today = todayYmd();
   const [from, setFrom] = useState(() => weekStart(today));
   const [to, setTo] = useState(today);
   const [period, setPeriod] = useState('week');
+  const [dateFilter, setDateFilter] = useState('week');
   const [reportRequested, setReportRequested] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [viewing, setViewing] = useState(null);
   const [expenseDate, setExpenseDate] = useState(today);
@@ -79,11 +82,20 @@ export default function Sales() {
   const list = useFetch(() => (rangeError ? Promise.resolve(null) : api(`/api/sales?from=${from}&to=${to}&page=${page}&pageSize=${pageSize}`)), [from, to, page, rangeError]);
   const days = useFetch(() => (!isOwner || rangeError ? Promise.resolve(null) : api(`/api/reports/daily-sales?from=${from}&to=${to}`)), [from, to, isOwner, rangeError]);
   const report = useFetch(() => (!reportRequested || rangeError ? Promise.resolve(null) : api(`/api/reports/period-sales?from=${from}&to=${to}&period=${period}`)), [from, to, period, rangeError, reportRequested]);
+  const startingDrawer = useFetch(() => (!reportRequested || rangeError ? Promise.resolve(null) : api(`/api/cash-drawer?date=${from}`)), [from, rangeError, reportRequested]);
+  const endingDrawer = useFetch(() => (!reportRequested || rangeError ? Promise.resolve(null) : api(`/api/cash-drawer?date=${to}`)), [to, rangeError, reportRequested]);
   const expenses = useFetch(() => (!isOwner || rangeError ? Promise.resolve(null) : api(`/api/expenses?from=${from}&to=${to}`)), [from, to, isOwner, rangeError]);
 
-  const setRange = (a, b) => { setFrom(a); setTo(b); setPage(1); };
-  const setCurrentWeek = () => setRange(weekStart(today), today);
-  const setCurrentMonth = () => setRange(`${today.slice(0, 7)}-01`, today);
+  const setRange = (a, b, filter = 'custom', group = 'day') => {
+    setFrom(a); setTo(b); setPage(1); setDateFilter(filter); setPeriod(group);
+  };
+  const applyDateFilter = (filter) => {
+    setDateFilter(filter);
+    if (filter === 'today') setRange(today, today, 'today', 'day');
+    else if (filter === 'week') setRange(weekStart(today), today, 'week', 'week');
+    else if (filter === 'month') setRange(`${today.slice(0, 7)}-01`, today, 'month', 'month');
+    else setPeriod('day');
+  };
   const addExpense = async (event) => {
     event.preventDefault();
     setExpenseError(null);
@@ -119,8 +131,14 @@ export default function Sales() {
     }
   };
   const generateReport = () => {
-    if (reportRequested) report.reload();
-    else setReportRequested(true);
+    setReportOpen(true);
+    if (reportRequested) {
+      report.reload();
+      startingDrawer.reload();
+      endingDrawer.reload();
+    } else {
+      setReportRequested(true);
+    }
   };
   const rows = list.data?.data ?? [];
   const dayRows = days.data?.data ?? [];
@@ -146,7 +164,7 @@ export default function Sales() {
         const average = Number(r.txn_count || 0) > 0 ? total / Number(r.txn_count) : 0;
         const row = [
           'Sales',
-          period === 'week' ? `Week of ${r.period_start}` : r.period_start.slice(0, 7),
+          period === 'week' ? `Week of ${r.period_start}` : period === 'month' ? r.period_start.slice(0, 7) : r.period_start,
           r.txn_count,
           r.qty_sold ?? 0,
           total.toFixed(2),
@@ -186,7 +204,8 @@ export default function Sales() {
     const url = window.URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${period === 'week' ? 'weekly' : 'monthly'}-sales-${from}-to-${to}.csv`;
+    const reportKind = period === 'week' ? 'weekly' : period === 'month' ? 'monthly' : 'daily';
+    link.download = `${reportKind}-sales-${from}-to-${to}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -201,6 +220,7 @@ export default function Sales() {
     expense_total_centavos: s.expense_total_centavos + Number(r.expense_total_centavos || 0),
   }), { txn_count: 0, total_centavos: 0, qty_sold: 0, expense_total_centavos: 0 });
   const averageSale = reportTotals.txn_count > 0 ? reportTotals.total_centavos / reportTotals.txn_count : 0;
+  const reportHeading = period === 'day' ? 'Daily sales report' : period === 'week' ? 'Weekly sales report' : 'Monthly sales report';
   return (
     <>
       <h1 className="mb-4 text-2xl font-bold">Sales history</h1>
@@ -208,11 +228,11 @@ export default function Sales() {
         <div className="flex flex-col"><label className="mb-1 text-sm font-medium" htmlFor="from">From</label><input id="from" type="date" className="input input-bordered" value={from} max={today} onChange={(e) => setRange(e.target.value, to)} /></div>
         <div className="flex flex-col"><label className="mb-1 text-sm font-medium" htmlFor="to">To</label><input id="to" type="date" className="input input-bordered" value={to} max={today} onChange={(e) => setRange(from, e.target.value)} /></div>
         <div className="flex flex-wrap gap-1">
-          <button className="btn btn-outline btn-secondary" onClick={() => setRange(today, today)}>Today</button>
+          <button className="btn btn-outline btn-secondary" onClick={() => applyDateFilter('today')}>Today</button>
           <button className="btn btn-outline btn-secondary" onClick={() => setRange(addDays(today, -1), addDays(today, -1))}>Yesterday</button>
           <button className="btn btn-outline btn-secondary" onClick={() => setRange(addDays(today, -6), today)}>Last 7 days</button>
-          <button className="btn btn-outline btn-secondary" onClick={setCurrentWeek}>This week</button>
-          <button className="btn btn-outline btn-secondary" onClick={setCurrentMonth}>This month</button>
+          <button className="btn btn-outline btn-secondary" onClick={() => applyDateFilter('week')}>This week</button>
+          <button className="btn btn-outline btn-secondary" onClick={() => applyDateFilter('month')}>This month</button>
         </div>
       </div>
       {rangeError && <div className="alert alert-warning">{rangeError}</div>}
@@ -243,26 +263,28 @@ export default function Sales() {
 
       <div className="card mb-3 border border-base-300 bg-base-100 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-4 py-3">
-          <strong>{period === 'week' ? 'Weekly sales report' : 'Monthly sales report'}</strong>
+          <strong>{reportHeading}</strong>
           <div className="flex flex-wrap items-center gap-2">
             <label className="sr-only" htmlFor="report-period">Report period</label>
-            <select id="report-period" className="select select-bordered select-sm w-auto" value={period} onChange={(e) => setPeriod(e.target.value)}>
-              <option value="week">Weekly</option>
-              <option value="month">Monthly</option>
+            <select id="report-period" className="select select-bordered select-sm w-auto" value={dateFilter} onChange={(e) => applyDateFilter(e.target.value)}>
+              <option value="today">Today</option>
+              <option value="week">This week</option>
+              <option value="month">This month</option>
+              <option value="custom">Custom dates</option>
             </select>
-            <button className="btn btn-sm btn-primary" onClick={generateReport} disabled={Boolean(rangeError) || report.loading}>Generate sales report</button>
+            <button className="btn btn-sm btn-primary" onClick={generateReport} disabled={Boolean(rangeError) || report.loading}>Generate Report · Gumawa ng Ulat</button>
             <button className="btn btn-sm btn-outline btn-primary" onClick={downloadReport} disabled={!reportRequested || report.loading || Boolean(report.error) || (!reportRows.length && !inventory)}>Download CSV</button>
           </div>
         </div>
-        {report.loading && reportRequested ? <Loading variant="table" /> : report.error ? null : !reportRequested ? <Empty>Select a weekly or monthly period, then generate a sales report.</Empty> : reportRows.length === 0 ? <Empty>No sales for this period.</Empty> : (
+        {report.loading && reportRequested ? <Loading variant="table" /> : report.error ? null : !reportRequested ? <Empty>Select a date range, then generate a sales report.</Empty> : reportRows.length === 0 && !inventory ? <Empty>No sales for this period.</Empty> : (
           <div className="overflow-x-auto"><table className="table table-xs mb-0">
-            <thead><tr><th>{period === 'week' ? 'Week starting (Monday)' : 'Month'}</th><th className="text-right">Transactions</th><th className="text-right">Units sold</th><th className="text-right">Total sales</th>{isOwner && <><th className="text-right">Estimated profit</th><th className="text-right">Expenses</th><th className="text-right">Net profit</th></>}<th className="text-right">Average sale</th></tr></thead>
+            <thead><tr><th>{period === 'day' ? 'Date' : period === 'week' ? 'Week starting (Monday)' : 'Month'}</th><th className="text-right">Transactions</th><th className="text-right">Units sold</th><th className="text-right">Total sales</th>{isOwner && <><th className="text-right">Estimated profit</th><th className="text-right">Expenses</th><th className="text-right">Net profit</th></>}<th className="text-right">Average sale</th></tr></thead>
             <tbody>{reportRows.map((r) => {
               const total = Number(r.total_centavos);
               const average = Number(r.txn_count || 0) > 0 ? total / Number(r.txn_count) : 0;
               return (
                 <tr key={r.period_start}>
-                  <td>{period === 'week' ? r.period_start : r.period_start.slice(0, 7)}</td>
+                  <td>{period === 'month' ? r.period_start.slice(0, 7) : r.period_start}</td>
                   <td className="money">{r.txn_count}</td>
                   <td className="money">{r.qty_sold ?? 0}</td>
                   <td className="money font-semibold">{pesos(total)}</td>
@@ -274,7 +296,7 @@ export default function Sales() {
               );
             })}</tbody>
           </table>
-          <div className="px-4 py-3 text-sm text-base-content/60">
+          <div className="px-4 py-3 text-sm text-base-content/60 tabular-nums">
             {reportTotals.txn_count} transactions · {reportTotals.qty_sold} units sold · Total {pesos(reportTotals.total_centavos)}{isOwner && <> · Estimated profit {estimatedProfitComplete ? pesos(estimatedProfitTotal) : 'missing cost data'} · Expenses {pesos(reportTotals.expense_total_centavos)} · Net profit {estimatedProfitComplete ? pesos(estimatedProfitTotal - reportTotals.expense_total_centavos) : 'missing cost data'}</>} · Average {pesos(averageSale)}
           </div>
           {isOwner && <p className="px-4 pb-3 text-sm text-base-content/60">Estimated gross profit uses current product costs. Net profit is estimated gross profit minus recorded business expenses. Data may be incomplete if a cost is unknown or has changed.</p>}
@@ -343,6 +365,10 @@ export default function Sales() {
       </div>
       {!isOwner && <p className="text-base-content/60 text-sm mt-2">You can see sales that you processed.</p>}
       {viewing && <SaleDetail id={viewing} onClose={() => setViewing(null)} />}
+      {reportOpen && <SalesReportModal onClose={() => setReportOpen(false)} from={from} to={to} profile={profile}
+        report={report.data} startingDrawer={startingDrawer.data} endingDrawer={endingDrawer.data}
+        loading={report.loading || startingDrawer.loading || endingDrawer.loading}
+        error={report.error ?? startingDrawer.error ?? endingDrawer.error} isOwner={isOwner} />}
     </>
   );
 }

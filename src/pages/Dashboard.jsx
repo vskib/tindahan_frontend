@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Boxes, Package, RefreshCw, ShoppingCart, TriangleAlert, WalletCards } from 'lucide-react';
+import { useAuth } from '../auth/AuthContext.jsx';
 import { api } from '../lib/api.js';
 import { useFetch } from '../lib/hooks.js';
 import { addDays, formatDateTime, todayYmd } from '../lib/format.js';
 import { pesos } from '../lib/money.js';
 import { buildSalesTrend, buildSalesTrendPeriods } from '../lib/salesTrend.js';
+import CashDrawer from '../components/CashDrawer.jsx';
+import SalesReportModal from '../components/SalesReportModal.jsx';
 import { Empty, ErrorAlert, Loading } from '../components/Ui.jsx';
 
 const Card = ({ label, value, icon, tone = 'primary', detail }) => {
@@ -29,6 +32,10 @@ const QuickLink = ({ to, icon, title, detail, primary = false }) => (
 const dateLabel = (day, options) => new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', ...options })
   .format(new Date(`${day}T12:00:00Z`));
 const PERIOD_LABELS = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
+const weekStart = (ymd) => {
+  const weekday = new Date(`${ymd}T00:00:00Z`).getUTCDay();
+  return addDays(ymd, -((weekday + 6) % 7));
+};
 
 function ChartEmpty({ detail }) {
   return <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
@@ -54,7 +61,7 @@ function DailySalesOverview({ rows, summary, loading, error, onRetry }) {
       {loading ? <Loading variant="detail" /> : error ? <div className="p-4"><ErrorAlert error={error} onRetry={onRetry} /></div>
         : rows.every((row) => row.total_centavos === 0) ? <ChartEmpty detail="No sales in the previous 7 days." />
           : <div className="p-3 sm:p-4">
-            <div className="flex justify-between text-xs text-base-content/60"><span>{pesos(max)}</span><span>{pesos(0)}</span></div>
+            <div className="flex justify-between text-xs text-base-content/60 tabular-nums"><span>{pesos(max)}</span><span>{pesos(0)}</span></div>
             <svg className="h-52 w-full" viewBox="0 0 720 220" role="img" aria-label="Daily total sales for the previous seven days">
               <title>Daily total sales for the previous seven days</title>
               {[top, (top + bottom) / 2, bottom].map((y) => <line key={y} x1={left} x2={right} y1={y} y2={y} stroke="currentColor" opacity=".12" />)}
@@ -117,7 +124,7 @@ function SalesTrend({ rows, today, loading, error, onRetry }) {
       {loading ? <Loading variant="detail" /> : error ? <div className="p-4"><ErrorAlert error={error} onRetry={onRetry} /></div>
         : series.every((row) => row.total_centavos === 0) ? <ChartEmpty detail="No sales in this period." />
           : <div className="p-3 sm:p-4">
-            <div className="flex justify-between text-xs text-base-content/60"><span>{pesos(max)}</span><span>{pesos(0)}</span></div>
+            <div className="flex justify-between text-xs text-base-content/60 tabular-nums"><span>{pesos(max)}</span><span>{pesos(0)}</span></div>
             <svg className="h-52 w-full" viewBox="0 0 720 205" role="img" aria-label={`${PERIOD_LABELS[period]} sales trend, ${periodDetail}`}>
               <title>Total sales {PERIOD_LABELS[period].toLowerCase()} · {periodDetail}</title>
               {[top, (top + bottom) / 2, bottom].map((y) => <line key={y} x1={left} x2={right} y1={y} y2={y} stroke="currentColor" opacity=".12" />)}
@@ -238,11 +245,32 @@ function SalesByCategory({ data, loading, error, onRetry }) {
 }
 
 export default function Dashboard() {
+  const auth = useAuth();
+  const profile = auth?.profile;
   const d = useFetch(() => api('/api/dashboard'), []);
   const today = todayYmd();
   const trendFrom = addDays(today, -364);
   const trend = useFetch(() => api(`/api/reports/daily-sales?from=${trendFrom}&to=${today}`), [trendFrom, today]);
   const productSales = useFetch(() => api('/api/reports/product-sales'), []);
+  const [reportRequested, setReportRequested] = useState(false);
+  const [reportFilter, setReportFilter] = useState('today');
+  const [customFrom, setCustomFrom] = useState(today);
+  const [customTo, setCustomTo] = useState(today);
+  const reportFrom = reportFilter === 'today' ? today
+    : reportFilter === 'week' ? weekStart(today)
+      : reportFilter === 'month' ? `${today.slice(0, 7)}-01` : customFrom;
+  const reportTo = reportFilter === 'custom' ? customTo : today;
+  const reportPeriod = reportFilter === 'week' ? 'week' : reportFilter === 'month' ? 'month' : 'day';
+  const reportRangeError = !reportFrom || !reportTo ? 'Select a start and end date.' : reportTo < reportFrom ? 'The end date must be on or after the start date.' : null;
+  const report = useFetch(() => reportRequested
+    ? api(`/api/reports/period-sales?from=${reportFrom}&to=${reportTo}&period=${reportPeriod}`)
+    : Promise.resolve(null), [reportFrom, reportTo, reportPeriod, reportRequested]);
+  const startingDrawer = useFetch(() => reportRequested
+    ? api(`/api/cash-drawer?date=${reportFrom}`)
+    : Promise.resolve(null), [reportFrom, reportRequested]);
+  const endingDrawer = useFetch(() => reportRequested
+    ? api(`/api/cash-drawer?date=${reportTo}`)
+    : Promise.resolve(null), [reportTo, reportRequested]);
   const x = d.data?.data;
   const trendRows = buildSalesTrend(trend.data?.data ?? [], trendFrom, 365);
   const productData = productSales.data?.data;
@@ -250,20 +278,39 @@ export default function Dashboard() {
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div><div className="mb-1 text-xs font-bold tracking-widest text-base-content/50">OVERVIEW</div><h1 className="mb-0 text-2xl font-bold">Your store at a glance</h1></div>
-        <button className="btn btn-outline btn-sm" onClick={() => { d.reload(); trend.reload(); productSales.reload(); }}
-          disabled={d.loading || trend.loading || productSales.loading}><RefreshCw className="size-4" aria-hidden="true" />Refresh</button>
+        <div className="flex flex-wrap gap-2">
+          <label className="sr-only" htmlFor="dashboard-report-period">Report period</label>
+          <select id="dashboard-report-period" className="select select-bordered select-sm w-auto" value={reportFilter}
+            onChange={(event) => setReportFilter(event.target.value)}>
+            <option value="today">Today</option><option value="week">This week</option><option value="month">This month</option><option value="custom">Custom date</option>
+          </select>
+          {reportFilter === 'custom' && <>
+            <label className="sr-only" htmlFor="dashboard-report-from">Report start date</label>
+            <input id="dashboard-report-from" type="date" className="input input-bordered input-sm" value={customFrom} max={today}
+              onChange={(event) => setCustomFrom(event.target.value)} />
+            <label className="sr-only" htmlFor="dashboard-report-to">Report end date</label>
+            <input id="dashboard-report-to" type="date" className="input input-bordered input-sm" value={customTo} max={today}
+              onChange={(event) => setCustomTo(event.target.value)} />
+          </>}
+          <button className="btn btn-primary btn-sm" onClick={() => setReportRequested(true)} disabled={Boolean(reportRangeError)}>
+            Generate Report · Gumawa ng Ulat
+          </button>
+          <button className="btn btn-outline btn-sm" onClick={() => { d.reload(); trend.reload(); productSales.reload(); }}
+            disabled={d.loading || trend.loading || productSales.loading}><RefreshCw className="size-4" aria-hidden="true" />Refresh</button>
+        </div>
       </div>
       <ErrorAlert error={d.error} onRetry={d.reload} />
       {!x && d.loading && <Loading variant="dashboard" />}
       {x && (
         <>
+          <CashDrawer />
           <div className="mb-4 grid grid-cols-12 gap-3">
             <Card label="Total products" value={x.active_products} icon={<Package className="size-4" aria-hidden="true" />} tone="success" />
             <Card label="Low stock warning" value={x.low_stock_count} icon={<TriangleAlert className="size-4" aria-hidden="true" />} tone="warning" />
             <Card label="Out-of-stock products" value={x.inventory_status.out_of_stock_count} icon={<Boxes className="size-4" aria-hidden="true" />} tone="out" />
             <Card label="Sales today" value={pesos(x.today_total_centavos)} icon={<WalletCards className="size-4" aria-hidden="true" />} tone="success"
-              detail={<><span className="block">Profit: {x.today_estimated_gross_profit_centavos == null ? 'Add costs to estimate' : pesos(x.today_estimated_gross_profit_centavos)}</span>
-                <span className="block">Cash {pesos(x.today_payment_totals?.cash ?? 0)} · E-wallet {pesos(x.today_payment_totals?.ewallet ?? 0)} · Utang {pesos(x.today_payment_totals?.utang ?? 0)}</span></>} />
+              detail={<><span className="block tabular-nums">Profit: {x.today_estimated_gross_profit_centavos == null ? 'Add costs to estimate' : pesos(x.today_estimated_gross_profit_centavos)}</span>
+                <span className="block tabular-nums">Cash {pesos(x.today_payment_totals?.cash ?? 0)} · E-wallet {pesos(x.today_payment_totals?.ewallet ?? 0)} · Utang {pesos(x.today_payment_totals?.utang ?? 0)}</span></>} />
           </div>
           <div className="mb-4 flex flex-wrap gap-3">
             <QuickLink to="/pos" icon={<ShoppingCart className="size-5" aria-hidden="true" />} title="New sale" detail="Open checkout" primary />
@@ -309,6 +356,10 @@ export default function Dashboard() {
           </div>
         </>
       )}
+      {reportRequested && <SalesReportModal onClose={() => setReportRequested(false)} from={reportFrom} to={reportTo}
+        profile={profile} report={report.data} startingDrawer={startingDrawer.data} endingDrawer={endingDrawer.data}
+        loading={report.loading || startingDrawer.loading || endingDrawer.loading}
+        error={report.error ?? startingDrawer.error ?? endingDrawer.error} isOwner />}
     </>
   );
 }

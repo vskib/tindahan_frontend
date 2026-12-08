@@ -27,6 +27,7 @@ describe('Dashboard charts', () => {
         products: [{ product_id: 'p1', product_name: 'Pandesal', qty_sold: 8, total_centavos: 2400 }],
         categories: [{ category: 'Bakery', qty_sold: 8, total_centavos: 2400 }],
       } });
+      if (path.startsWith('/api/cash-drawer')) return Promise.resolve({ data: { opening_cash_centavos: 50000, expected_cash_centavos: 50000 } });
       throw new Error(`Unexpected dashboard request: ${path}`);
     });
 
@@ -62,6 +63,7 @@ describe('Dashboard charts', () => {
       } });
       if (path.startsWith('/api/reports/daily-sales')) return Promise.resolve({ data: [] });
       if (path === '/api/reports/product-sales') return Promise.resolve({ data: { products: [], categories: [] } });
+      if (path.startsWith('/api/cash-drawer')) return Promise.resolve({ data: { opening_cash_centavos: 0, expected_cash_centavos: 0 } });
       throw new Error(`Unexpected dashboard request: ${path}`);
     });
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
