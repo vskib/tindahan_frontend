@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ArrowDown, ArrowRight, ArrowUpRight, Check, Croissant, Milk, Search, Sparkles } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Loading } from '../components/Ui.jsx';
 
@@ -51,7 +52,7 @@ export default function Landing() {
         </a>
         <nav aria-label="Main navigation">
           <a className="landing-nav-link" href="#features">Features</a>
-          <Link className="landing-signin" to="/login">Sign in <span aria-hidden="true">↗</span></Link>
+          <Link className="landing-signin" to="/login">Sign in <ArrowUpRight className="size-4" aria-hidden="true" /></Link>
         </nav>
       </header>
 
@@ -61,10 +62,10 @@ export default function Landing() {
           <h1>Your tindahan,<br /><span>running smoothly.</span></h1>
           <p className="landing-lede">A simpler way to handle sales, stock, and the little details that keep your store moving.</p>
           <div className="landing-actions">
-            <Link className="landing-primary-button" to="/login">Open your workspace <span aria-hidden="true">→</span></Link>
-            <a className="landing-secondary-link" href="#features">Take a look <span aria-hidden="true">↓</span></a>
+            <Link className="landing-primary-button" to="/login">Open your workspace <ArrowRight className="size-4" aria-hidden="true" /></Link>
+            <a className="landing-secondary-link" href="#features">Take a look <ArrowDown className="size-4" aria-hidden="true" /></a>
           </div>
-          <div className="landing-note"><span className="landing-check" aria-hidden="true">✓</span> One helpful place for the whole store</div>
+          <div className="landing-note"><span className="landing-check"><Check className="size-3" aria-hidden="true" /></span> One helpful place for the whole store</div>
         </div>
 
         <div className="landing-visual" role="img" aria-label="Preview of the point-of-sale workspace">
@@ -76,14 +77,14 @@ export default function Landing() {
               <span className="landing-open"><i /> OPEN</span>
             </div>
             <div className="landing-pos-title">Quick checkout</div>
-            <div className="landing-search"><span aria-hidden="true">⌕</span> Find a product <kbd>/</kbd></div>
+            <div className="landing-search"><Search className="size-3.5" aria-hidden="true" /> Find a product <kbd>/</kbd></div>
             <div className="landing-product">
-              <span className="landing-product-icon landing-product-bread" aria-hidden="true">🥖</span>
+              <span className="landing-product-icon landing-product-bread"><Croissant className="size-4" aria-hidden="true" /></span>
               <span><strong>Pandesal</strong><small>Bakery · In stock</small></span>
               <b>₱3.00</b>
             </div>
             <div className="landing-product">
-              <span className="landing-product-icon landing-product-drink" aria-hidden="true">🥛</span>
+              <span className="landing-product-icon landing-product-drink"><Milk className="size-4" aria-hidden="true" /></span>
               <span><strong>Fresh milk</strong><small>Dairy · In stock</small></span>
               <b>₱32.50</b>
             </div>
@@ -91,17 +92,17 @@ export default function Landing() {
               <span><small>2 items</small><strong>Cart total</strong></span>
               <b>₱35.50</b>
             </div>
-            <div className="landing-demo-button">Continue to payment <span aria-hidden="true">→</span></div>
+            <div className="landing-demo-button">Continue to payment <ArrowRight className="size-3.5" aria-hidden="true" /></div>
           </div>
           <div className="landing-float-card landing-float-stock">
-            <span className="landing-float-icon">✓</span><span><strong>Stock updated</strong><small>Everything in its place</small></span>
+            <span className="landing-float-icon"><Check className="size-4" aria-hidden="true" /></span><span><strong>Stock updated</strong><small>Everything in its place</small></span>
           </div>
           <div className="landing-float-card landing-float-sale">
             <span className="landing-sale-bars"><i /><i /><i /><i /><i /></span>
             <span><strong>Sales, at a glance</strong><small>Know how your day is going</small></span>
           </div>
-          <span className="landing-spark landing-spark-one" aria-hidden="true">✳</span>
-          <span className="landing-spark landing-spark-two" aria-hidden="true">✦</span>
+          <Sparkles className="landing-spark landing-spark-one size-6" aria-hidden="true" />
+          <Sparkles className="landing-spark landing-spark-two size-4" aria-hidden="true" />
         </div>
       </section>
 
@@ -122,8 +123,8 @@ export default function Landing() {
       </section>
 
       <section className="landing-bottom-cta">
-        <div><span className="landing-cta-mark" aria-hidden="true">✳</span><h2>Ready when you are.</h2><p>Sign in and get back to running your store.</p></div>
-        <Link className="landing-primary-button landing-cta-button" to="/login">Go to your workspace <span aria-hidden="true">→</span></Link>
+        <div><Sparkles className="landing-cta-mark size-5" aria-hidden="true" /><h2>Ready when you are.</h2><p>Sign in and get back to running your store.</p></div>
+        <Link className="landing-primary-button landing-cta-button" to="/login">Go to your workspace <ArrowRight className="size-4" aria-hidden="true" /></Link>
       </section>
 
       <footer className="landing-footer">

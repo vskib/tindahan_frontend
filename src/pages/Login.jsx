@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import { ArrowRight, ArrowUpRight, ShieldCheck, Sparkles } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Spin } from '../components/Ui.jsx';
 
@@ -34,7 +35,7 @@ export default function Login() {
           <span className="login-kicker"><i /> YOUR STORE WORKSPACE</span>
           <h1>Good to see<br />you again.</h1>
           <p>Pick up right where your store day left off. Sales, stock, and the details in between are ready when you are.</p>
-          <div className="login-story-note"><span aria-hidden="true">✳</span> A little more ease in every day.</div>
+          <div className="login-story-note"><Sparkles className="size-4 text-secondary" aria-hidden="true" /> A little more ease in every day.</div>
         </div>
         <div className="login-story-bottom">
           <span className="login-story-dot" />
@@ -45,7 +46,7 @@ export default function Login() {
       </section>
 
       <section className="login-main">
-        <div className="login-main-top"><Link to="/">Back to landing page <span aria-hidden="true">↗</span></Link></div>
+        <div className="login-main-top"><Link to="/">Back to landing page <ArrowUpRight className="size-4" aria-hidden="true" /></Link></div>
         <div className="login-form-wrap">
           <div className="login-mobile-brand"><img src="/grocery-store.png" alt="" /><span>Che’s Tindahan</span></div>
           <div className="login-form-heading">
@@ -68,9 +69,9 @@ export default function Login() {
               <span>Remember me</span>
               <span className="login-remember-hint">on this device</span>
             </label>
-            <button className="btn btn-primary login-submit" disabled={busy}>{busy && <Spin />}Sign in <span aria-hidden="true">→</span></button>
+            <button className="btn btn-primary login-submit" disabled={busy}>{busy && <Spin />}Sign in <ArrowRight className="size-4" aria-hidden="true" /></button>
           </form>
-          <div className="login-form-footer"><span aria-hidden="true">◈</span> Your store access is managed by your administrator.</div>
+          <div className="login-form-footer"><ShieldCheck className="size-4" aria-hidden="true" /> Your store access is managed by your administrator.</div>
         </div>
         <div className="login-main-footer">© Che’s Tindahan <span>·</span> Store operations, made simpler</div>
       </section>

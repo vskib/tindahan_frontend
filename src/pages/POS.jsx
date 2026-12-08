@@ -1,4 +1,5 @@
 import { lazy, Suspense, useRef, useState } from 'react';
+import { Printer, X } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { isAmbiguous } from '../lib/checkout.js';
@@ -264,7 +265,7 @@ export default function POS() {
                       </td>
                       <td className="money">{pesos(l.price_centavos * l.qty)}</td>
                       <td className="pe-2"><button className="btn btn-sm btn-ghost text-error" aria-label={`Remove ${l.name}`} disabled={locked}
-                        onClick={() => setCart((c) => removeLine(c, l.product_id))}>✕</button></td>
+                        onClick={() => setCart((c) => removeLine(c, l.product_id))}><X className="size-4" aria-hidden="true" /></button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -316,7 +317,7 @@ export default function POS() {
       {phase === 'done' && receipt && (
         <Modal title="Sale complete ✔" dismissible={false} onClose={nextCustomer}
           footer={<>
-            <button className="btn btn-outline btn-secondary" onClick={() => window.print()} aria-label="Print receipt">🖨 Print receipt</button>
+            <button className="btn btn-outline btn-secondary" onClick={() => window.print()} aria-label="Print receipt"><Printer className="size-4" aria-hidden="true" />Print receipt</button>
             <button className="btn btn-primary" onClick={nextCustomer}>Next customer</button>
           </>}>
           <div className="text-center mb-3">

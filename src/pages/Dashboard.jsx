@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight, Boxes, ChartNoAxesCombined, Package, RefreshCw, ShoppingCart, TriangleAlert, WalletCards } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useFetch } from '../lib/hooks.js';
 import { addDays, formatDateTime, todayYmd } from '../lib/format.js';
@@ -21,7 +22,7 @@ const QuickLink = ({ to, icon, title, detail, primary = false }) => (
   <Link to={to} className={`card min-w-48 flex-row items-center gap-3 p-3 no-underline shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${primary ? 'bg-neutral text-neutral-content' : 'border border-base-300 bg-base-100 text-base-content'}`}>
     <span className={`grid size-8 shrink-0 place-items-center rounded-lg text-lg ${primary ? 'bg-neutral-content/15' : 'bg-primary/10 text-primary'}`}>{icon}</span>
     <span><strong className="block text-sm">{title}</strong><small className={`text-xs ${primary ? 'opacity-70' : 'text-base-content/60'}`}>{detail}</small></span>
-    <span className="ms-auto opacity-70">↗</span>
+    <ArrowRight className="ms-auto size-4 opacity-70" aria-hidden="true" />
   </Link>
 );
 
@@ -233,22 +234,22 @@ export default function Dashboard() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div><div className="mb-1 text-xs font-bold tracking-widest text-base-content/50">OVERVIEW</div><h1 className="mb-0 text-2xl font-bold">Your store at a glance</h1></div>
         <button className="btn btn-outline btn-sm" onClick={() => { d.reload(); trend.reload(); productSales.reload(); }}
-          disabled={d.loading || trend.loading || productSales.loading}>↻ Refresh</button>
+          disabled={d.loading || trend.loading || productSales.loading}><RefreshCw className="size-4" aria-hidden="true" />Refresh</button>
       </div>
       <ErrorAlert error={d.error} onRetry={d.reload} />
       {!x && d.loading && <Loading variant="dashboard" />}
       {x && (
         <>
           <div className="mb-4 flex flex-wrap gap-3">
-            <QuickLink to="/pos" icon="＋" title="New sale" detail="Open checkout" primary />
-            <QuickLink to="/products" icon="▦" title="Products" detail="Browse catalog" />
-            <QuickLink to="/inventory" icon="↗" title="Inventory" detail="Manage stock" />
+            <QuickLink to="/pos" icon={<ShoppingCart className="size-5" aria-hidden="true" />} title="New sale" detail="Open checkout" primary />
+            <QuickLink to="/products" icon={<Package className="size-5" aria-hidden="true" />} title="Products" detail="Browse catalog" />
+            <QuickLink to="/inventory" icon={<Boxes className="size-5" aria-hidden="true" />} title="Inventory" detail="Manage stock" />
           </div>
           <div className="mb-4 grid grid-cols-12 gap-3">
-            <Card label="Today's sales" value={pesos(x.today_total_centavos)} icon="₱" tone="success" />
-            <Card label="Transactions today" value={x.today_transactions} icon="↗" />
-            <Card label="Active products" value={x.active_products} icon="▦" />
-            <Card label="Low-stock products" value={x.low_stock_count} icon="!" tone={x.low_stock_count ? 'warning' : 'secondary'} />
+            <Card label="Today's sales" value={pesos(x.today_total_centavos)} icon={<WalletCards className="size-4" aria-hidden="true" />} tone="success" />
+            <Card label="Transactions today" value={x.today_transactions} icon={<ChartNoAxesCombined className="size-4" aria-hidden="true" />} />
+            <Card label="Active products" value={x.active_products} icon={<Package className="size-4" aria-hidden="true" />} />
+            <Card label="Low-stock products" value={x.low_stock_count} icon={<TriangleAlert className="size-4" aria-hidden="true" />} tone={x.low_stock_count ? 'warning' : 'secondary'} />
           </div>
           <div className="mb-3 grid grid-cols-12 gap-3">
             <div className="col-span-12 xl:col-span-7">
@@ -270,7 +271,7 @@ export default function Dashboard() {
           <div className="grid grid-cols-12 gap-3">
             <div className="col-span-12 lg:col-span-5">
               <div className="card h-full border border-base-300 bg-base-100 shadow-sm">
-                <div className="flex items-center justify-between border-b border-base-300 px-4 py-3"><strong>Stock to watch</strong><Link className="link link-primary text-sm" to="/inventory">View inventory <span aria-hidden="true">→</span></Link></div>
+                <div className="flex items-center justify-between border-b border-base-300 px-4 py-3"><strong>Stock to watch</strong><Link className="link link-primary flex items-center gap-1 text-sm" to="/inventory">View inventory <ArrowRight className="size-4" aria-hidden="true" /></Link></div>
                 {x.low_stock.length === 0 ? <Empty>Nothing is running low. ✔</Empty> : (
                   <table className="table table-xs"><tbody>{x.low_stock.map((p) => (
                     <tr key={p.id}><td>{p.name}</td><td className="money"><span className={`badge ${p.stock_qty === 0 ? 'badge-error' : 'badge-warning'}`}>{p.stock_qty === 0 ? 'Out of stock' : `${p.stock_qty} left`}</span></td></tr>))}</tbody></table>)}
@@ -279,7 +280,7 @@ export default function Dashboard() {
             </div>
             <div className="col-span-12 lg:col-span-7">
               <div className="card h-full border border-base-300 bg-base-100 shadow-sm">
-                <div className="flex items-center justify-between border-b border-base-300 px-4 py-3"><strong>Recent sales</strong><Link className="link link-primary text-sm" to="/sales">All sales <span aria-hidden="true">→</span></Link></div>
+                <div className="flex items-center justify-between border-b border-base-300 px-4 py-3"><strong>Recent sales</strong><Link className="link link-primary flex items-center gap-1 text-sm" to="/sales">All sales <ArrowRight className="size-4" aria-hidden="true" /></Link></div>
                 {x.recent_sales.length === 0 ? <Empty>No sales yet.</Empty> : (
                   <div className="overflow-x-auto"><table className="table table-xs"><tbody>{x.recent_sales.map((s) => (
                     <tr key={s.id}><td className="whitespace-nowrap">{s.txn_no}</td><td className="whitespace-nowrap">{formatDateTime(s.created_at)}</td><td>{s.cashier?.full_name}</td><td className="money font-semibold">{pesos(s.total_centavos)}</td></tr>))}</tbody></table></div>)}

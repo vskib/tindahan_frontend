@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Printer } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useFetch } from '../lib/hooks.js';
@@ -20,7 +21,7 @@ function SaleDetail({ id, onClose }) {
   const receipt = sale ? { ...sale, cashier_name: sale.cashier?.full_name } : null;
   return (
     <Modal title="Sale details" onClose={onClose}
-      footer={<><button className="btn btn-outline btn-secondary" onClick={() => window.print()} disabled={!receipt}>🖨 Print copy</button>
+      footer={<><button className="btn btn-outline btn-secondary" onClick={() => window.print()} disabled={!receipt}><Printer className="size-4" aria-hidden="true" />Print copy</button>
         <button className="btn btn-primary" onClick={onClose}>Close</button></>}>
       {d.loading && !receipt && <Loading variant="detail" />}
       <ErrorAlert error={d.error} onRetry={d.reload} />
