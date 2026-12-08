@@ -15,7 +15,9 @@ Apply `../supabase/migrations/002_add_product_images.sql` to the Supabase projec
 
 ## Store roles
 
-The owner manages products, stock, staff accounts, and store-wide reporting. Cashiers can sell, browse active products, and review summaries and history for their own sales. Create cashier accounts from **Account → Staff accounts** after the owner account is configured.
+The owner manages products, stock, staff accounts, and store-wide reporting. Cashiers can sell, browse active products, review their own sales, and manage customer Utang / Lista balances and Hulog payments. Apply all backend migrations before enabling GCash/Maya, custom-price checkout, or Utang, then create cashier accounts from **Account → Staff accounts**.
+
+The POS records favorites and fast-moving item counts in the current cashier's browser storage. Favorites are starred manually; fast-moving items rank products sold on that device.
 
 ## Sign-in and user agreement
 

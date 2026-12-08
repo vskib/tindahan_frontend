@@ -83,6 +83,46 @@ function AdjustModal({ product, onClose, onSaved, initialReason = 'new_delivery'
   );
 }
 
+function UnpackModal({ product, onClose, onSaved }) {
+  const [packLabel, setPackLabel] = useState('box');
+  const [packCount, setPackCount] = useState('1');
+  const [unitsPerPack, setUnitsPerPack] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const count = /^\d{1,5}$/.test(packCount) ? Number(packCount) : 0;
+  const units = /^\d{1,5}$/.test(unitsPerPack) ? Number(unitsPerPack) : 0;
+  const totalUnits = count * units;
+  const valid = count > 0 && units > 0 && totalUnits <= 1_000_000 && packLabel.trim().length > 0;
+  const save = async () => {
+    if (!valid || busy) return;
+    setBusy(true); setError(null);
+    try {
+      await api(`/api/products/${product.id}/stock-adjustments`, {
+        method: 'POST',
+        body: { delta: totalUnits, reason: 'new_delivery', note: `Unpacked ${count} ${packLabel.trim()} × ${units} pieces = ${totalUnits} pieces` },
+      });
+      onSaved();
+    } catch (e) { setError(e.message); setBusy(false); }
+  };
+  return (
+    <Modal title={`Unpack / convert · ${product.name}`} onClose={() => !busy && onClose()}
+      footer={<><button className="btn btn-outline btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
+        <button className="btn btn-primary" onClick={save} disabled={!valid || busy}>{busy && <Spin />}Add converted stock</button></>}>
+      <p className="text-sm text-base-content/60">Enter the wholesale delivery and pieces per pack. Stock is recorded in retail pieces, with the conversion noted in movement history.</p>
+      {error && <div role="alert" className="alert alert-error mb-3">{error}</div>}
+      <div className="grid grid-cols-12 gap-3">
+        <div className="col-span-6"><label className="label-text mb-1 block font-medium" htmlFor="unpack-count">Packs / boxes</label>
+          <input id="unpack-count" className="input input-bordered w-full" inputMode="numeric" value={packCount} onChange={(e) => setPackCount(e.target.value)} /></div>
+        <div className="col-span-6"><label className="label-text mb-1 block font-medium" htmlFor="unpack-label">Pack type</label>
+          <input id="unpack-label" className="input input-bordered w-full" value={packLabel} onChange={(e) => setPackLabel(e.target.value)} maxLength={40} /></div>
+        <div className="col-span-12"><label className="label-text mb-1 block font-medium" htmlFor="unpack-units">Retail pieces per pack</label>
+          <input id="unpack-units" className="input input-bordered w-full" inputMode="numeric" value={unitsPerPack} onChange={(e) => setUnitsPerPack(e.target.value)} /></div>
+      </div>
+      <div className="mt-3 rounded-lg bg-primary/5 p-3 text-sm">Stock added: <strong className="tabular-nums">{valid ? totalUnits : 0} pieces</strong></div>
+    </Modal>
+  );
+}
+
 function StockTab() {
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
@@ -91,7 +131,8 @@ function StockTab() {
   const low = useFetch(() => api('/api/inventory/low-stock'), []);
   const list = useFetch(() => api(`/api/products?page=${page}&pageSize=${pageSize}&search=${encodeURIComponent(q)}`), [page, q]);
   const [adjusting, setAdjusting] = useState(null);
-  const done = () => { setAdjusting(null); low.reload(); list.reload(); };
+  const [unpacking, setUnpacking] = useState(null);
+  const done = () => { setAdjusting(null); setUnpacking(null); low.reload(); list.reload(); };
   const rows = list.data?.data ?? [];
   return (
     <>
@@ -112,7 +153,7 @@ function StockTab() {
       <input className="input input-bordered w-full mb-3" placeholder="Search products to adjust…" aria-label="Search products" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
       <ErrorAlert error={list.error} onRetry={list.reload} />
       <div className="card border border-base-300 bg-base-100 shadow-sm"><div className="inventory-table-scroll overflow-x-auto">
-        <table className="table mb-0"><thead><tr><th>Product</th><th>SKU / Barcode</th><th>Category</th><th className="text-right">In stock</th><th className="text-right">Warn at</th><th className="text-right">Sale price</th><th className="text-right">Actions</th></tr></thead>
+        <table className="table mb-0"><thead><tr><th>Product</th><th>SKU / Barcode</th><th>Category</th><th className="text-right">In stock</th><th className="text-right">Warn at</th><th className="text-right">Puhunan</th><th className="text-right">Sale price</th><th className="text-right">Actions</th></tr></thead>
           <tbody>{rows.map((p) => (
             <tr key={p.id}><td className="font-semibold">{p.name}</td><td className="tabular-nums text-sm text-base-content/65">{p.barcode ?? '—'}</td><td>{p.category || '—'}</td>
               <td className="money">{p.stock_qty} {p.stock_qty === 0
@@ -121,15 +162,18 @@ function StockTab() {
                   ? <span className="badge inventory-status-low ms-1">Low</span>
                   : <span className="badge inventory-status-in ms-1">In stock</span>}</td>
               <td className="money">{p.low_stock_threshold}</td>
+              <td className="money">{p.cost_centavos == null ? '—' : pesos(p.cost_centavos)}</td>
               <td className="money">{pesos(p.price_centavos)}</td>
               <td className="text-right whitespace-nowrap">
                 <button className="btn btn-sm btn-outline btn-primary me-1" onClick={() => setAdjusting({ ...p, count: true })}>Count stock</button>
+                <button className="btn btn-sm btn-outline btn-secondary me-1" onClick={() => setUnpacking(p)}>Unpack to pieces</button>
                 <button className="btn btn-sm btn-primary" onClick={() => setAdjusting(p)}>Add / adjust stock</button>
               </td></tr>))}</tbody></table></div>
         {list.loading && !list.data && <Loading variant="table" />}
         {list.data && rows.length === 0 && <Empty>No products found.</Empty>}
         <div className="border-t border-base-300 px-4 py-3"><Pagination page={page} pageSize={pageSize} total={list.data?.total ?? 0} onPage={setPage} /></div></div>
       {adjusting && <AdjustModal product={adjusting} initialReason={adjusting.count ? 'stock_count_correction' : 'new_delivery'} onClose={() => setAdjusting(null)} onSaved={done} />}
+      {unpacking && <UnpackModal product={unpacking} onClose={() => setUnpacking(null)} onSaved={done} />}
     </>
   );
 }

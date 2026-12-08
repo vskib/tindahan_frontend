@@ -47,4 +47,31 @@ describe('Dashboard charts', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Weekly' })).toHaveAttribute('aria-pressed', 'true'));
     expect(screen.getByText('Sales performance · Last 12 weeks')).toBeInTheDocument();
   });
+
+  it('uses semantic KPI colors and offers a sale action when charts are empty', async () => {
+    apiMock.mockImplementation((path) => {
+      if (path === '/api/dashboard') return Promise.resolve({ data: {
+        today_total_centavos: 0,
+        today_estimated_gross_profit_centavos: 0,
+        today_payment_totals: { cash: 0, ewallet: 0, utang: 0 },
+        active_products: 0,
+        low_stock_count: 0,
+        inventory_status: { available_count: 0, low_stock_count: 0, out_of_stock_count: 0 },
+        low_stock: [],
+        recent_sales: [],
+      } });
+      if (path.startsWith('/api/reports/daily-sales')) return Promise.resolve({ data: [] });
+      if (path === '/api/reports/product-sales') return Promise.resolve({ data: { products: [], categories: [] } });
+      throw new Error(`Unexpected dashboard request: ${path}`);
+    });
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+
+    const badgeColor = (label) => screen.getByText(label).parentElement.querySelector('.badge').style.backgroundColor;
+    await screen.findByText('Daily sales overview');
+    expect(badgeColor('Total products')).toBe('rgb(21, 128, 61)');
+    expect(badgeColor('Low stock alerts')).toBe('rgb(217, 119, 6)');
+    expect(badgeColor('Out of stock items')).toBe('rgb(225, 29, 72)');
+    expect(badgeColor("Today's sales")).toBe('rgb(21, 128, 61)');
+    expect(screen.getAllByRole('link', { name: /start a sale/i })).toHaveLength(2);
+  });
 });

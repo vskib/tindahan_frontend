@@ -42,6 +42,7 @@
 
 @layer components {
   .money, .tabular-nums { font-variant-numeric: tabular-nums; }
+  svg text { font-variant-numeric: tabular-nums; }
   .money { white-space: nowrap; text-align: right; }
   .table tbody tr:hover { background-color: var(--color-base-200); }
   .skeleton-loading { padding-block: 1rem; }

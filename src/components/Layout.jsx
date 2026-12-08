@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ArrowUpRight, Boxes, ChartNoAxesCombined, CircleUserRound, LayoutDashboard, Package, ShoppingCart } from 'lucide-react';
+import { ArrowUpRight, Boxes, ChartNoAxesCombined, CircleUserRound, LayoutDashboard, Package, ShoppingCart, WalletCards } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 export const navItemsFor = (role) => {
@@ -7,6 +7,7 @@ export const navItemsFor = (role) => {
   return [
     ...(owner ? [{ to: '/', label: 'Dashboard', shortLabel: 'Home', icon: 'dashboard', end: true }] : []),
     { to: '/pos', label: 'Sell (POS)', shortLabel: 'Sell', icon: 'pos' },
+    { to: '/utang', label: 'Utang / Lista', shortLabel: 'Utang', icon: 'utang' },
     { to: '/products', label: 'Products', shortLabel: 'Items', icon: 'products' },
     ...(owner ? [{ to: '/inventory', label: 'Inventory', shortLabel: 'Stock', icon: 'inventory' }] : []),
     { to: '/sales', label: 'Sales history', shortLabel: 'Sales', icon: 'sales' },
@@ -17,6 +18,7 @@ export const navItemsFor = (role) => {
 const navIcons = {
   dashboard: LayoutDashboard,
   pos: ShoppingCart,
+  utang: WalletCards,
   products: Package,
   inventory: Boxes,
   sales: ChartNoAxesCombined,

@@ -18,7 +18,7 @@ const weekStart = (ymd) => {
 function SaleDetail({ id, onClose }) {
   const d = useFetch(() => api(`/api/sales/${id}`), [id]);
   const sale = d.data?.data;
-  const receipt = sale ? { ...sale, cashier_name: sale.cashier?.full_name } : null;
+  const receipt = sale ? { ...sale, cashier_name: sale.cashier?.full_name, customer_name: sale.customer?.name } : null;
   return (
     <Modal title="Sale details" onClose={onClose}
       footer={<><button className="btn btn-outline btn-secondary" onClick={() => window.print()} disabled={!receipt}><Printer className="size-4" aria-hidden="true" />Print copy</button>

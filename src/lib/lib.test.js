@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { pesos, parsePesos, centavosToInput } from './money.js';
-import { addProduct, setQty, removeLine, cartTotal, cartCount, toCheckoutItems } from './cart.js';
+import { addCustomItem, addProduct, setQty, removeLine, cartTotal, cartCount, toCheckoutItems } from './cart.js';
 import { isAmbiguous } from './checkout.js';
 import { addDays } from './format.js';
 import { buildSalesTrend, buildSalesTrendPeriods } from './salesTrend.js';
@@ -65,6 +65,11 @@ describe('cart', () => {
     const c = addProduct([], p('a', 100, 5));
     expect(toCheckoutItems(c)).toEqual([{ product_id: 'a', qty: 1 }]);
   });
+  it('sends custom-price items as untracked amounts without product prices in product lines', () => {
+    const c = addCustomItem([], 'Bawang (timbang)', 2750);
+    expect(cartTotal(c)).toBe(2750);
+    expect(toCheckoutItems(c)).toEqual([{ custom_name: 'Bawang (timbang)', custom_amount_centavos: 2750 }]);
+  });
 });
 
 describe('isAmbiguous (was the sale possibly saved?)', () => {
@@ -108,7 +113,7 @@ describe('misc', () => {
   it('cashiers do not get owner navigation', () => {
     const cashier = navItemsFor('cashier').map((n) => n.label);
     const owner = navItemsFor('owner').map((n) => n.label);
-    expect(cashier).toEqual(['Sell (POS)', 'Products', 'Sales history', 'Account']);
+    expect(cashier).toEqual(['Sell (POS)', 'Utang / Lista', 'Products', 'Sales history', 'Account']);
     expect(owner).toEqual(expect.arrayContaining(['Dashboard', 'Inventory']));
   });
 });

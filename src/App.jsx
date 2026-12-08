@@ -11,6 +11,7 @@ import Products from './pages/Products.jsx';
 import Inventory from './pages/Inventory.jsx';
 import Sales from './pages/Sales.jsx';
 import Account from './pages/Account.jsx';
+import Utang from './pages/Utang.jsx';
 
 function RequireAuth() {
   const { status, message, retry } = useAuth();
@@ -45,6 +46,7 @@ export default function App() {
             <Route path="products" element={<Products />} />
             <Route path="sales" element={<Sales />} />
             <Route path="account" element={<Account />} />
+            <Route path="utang" element={<Utang />} />
             <Route element={<RequireOwner />}>
               <Route path="inventory" element={<Inventory />} />
             </Route>

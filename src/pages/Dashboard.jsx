@@ -8,13 +8,13 @@ import { pesos } from '../lib/money.js';
 import { buildSalesTrend, buildSalesTrendPeriods } from '../lib/salesTrend.js';
 import { Empty, ErrorAlert, Loading } from '../components/Ui.jsx';
 
-const Card = ({ label, value, icon, tone = 'primary' }) => {
-  const toneClass = tone === 'success' ? 'text-success' : tone === 'warning' ? 'text-warning' : 'text-base-content';
-  const iconClass = tone === 'warning' ? 'badge-warning' : tone === 'secondary' ? 'badge-neutral' : 'badge-primary';
+const Card = ({ label, value, icon, tone = 'primary', detail }) => {
+  const toneClass = tone === 'success' ? 'text-success' : tone === 'warning' ? 'text-warning' : tone === 'out' ? 'text-error' : 'text-base-content';
+  const iconColor = tone === 'success' ? '#15803D' : tone === 'warning' ? '#D97706' : tone === 'out' ? '#E11D48' : '#166534';
   return (
     <div className="col-span-6 lg:col-span-3"><div className="card h-full border border-base-300 bg-base-100 shadow-sm"><div className="card-body gap-2 p-4">
-      <div className="flex items-center justify-between"><div className="text-sm text-base-content/60">{label}</div><span className={`badge ${iconClass}`}>{icon}</span></div>
-      <div className={`mt-2 text-2xl font-bold tabular-nums ${toneClass}`}>{value}</div></div></div></div>
+      <div className="flex items-center justify-between"><div className="text-sm text-base-content/60">{label}</div><span className="badge border-transparent text-white" style={{ backgroundColor: iconColor }}>{icon}</span></div>
+      <div className={`mt-2 text-2xl font-bold tabular-nums ${toneClass}`}>{value}</div>{detail && <div className="text-xs leading-relaxed text-base-content/60">{detail}</div>}</div></div></div>
   );
 };
 
@@ -29,7 +29,16 @@ const QuickLink = ({ to, icon, title, detail, primary = false }) => (
 const dateLabel = (day, options) => new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', ...options })
   .format(new Date(`${day}T12:00:00Z`));
 
-function DailySalesOverview({ rows, loading, error, onRetry }) {
+function ChartEmpty({ detail }) {
+  return <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+    <span className="grid size-11 place-items-center rounded-full bg-primary/10 text-primary"><ShoppingCart className="size-5" aria-hidden="true" /></span>
+    <strong className="text-sm">Your next sale starts here</strong>
+    <span className="text-sm text-base-content/60">{detail}</span>
+    <Link className="btn btn-sm btn-primary mt-1" to="/pos">Start a sale <ArrowRight className="size-4" aria-hidden="true" /></Link>
+  </div>;
+}
+
+function DailySalesOverview({ rows, summary, loading, error, onRetry }) {
   const max = Math.max(...rows.map((row) => row.total_centavos), 0);
   const left = 76; const right = 704; const top = 18; const bottom = 184;
   const step = (right - left) / Math.max(rows.length, 1);
@@ -42,7 +51,7 @@ function DailySalesOverview({ rows, loading, error, onRetry }) {
         <span className="badge badge-primary">₱</span>
       </div>
       {loading ? <Loading variant="detail" /> : error ? <div className="p-4"><ErrorAlert error={error} onRetry={onRetry} /></div>
-        : rows.every((row) => row.total_centavos === 0) ? <Empty>No sales during the last 7 days.</Empty>
+        : rows.every((row) => row.total_centavos === 0) ? <ChartEmpty detail="There are no sales in the last 7 days." />
           : <div className="p-3 sm:p-4">
             <div className="flex justify-between text-xs text-base-content/60"><span>{pesos(max)}</span><span>{pesos(0)}</span></div>
             <svg className="h-52 w-full" viewBox="0 0 720 220" role="img" aria-label="Bar chart of total sales per day over the last seven days">
@@ -63,6 +72,13 @@ function DailySalesOverview({ rows, loading, error, onRetry }) {
             </svg>
             <div className="sr-only">{rows.map((row) => <span key={row.day}>{row.day}: {pesos(row.total_centavos)}. </span>)}</div>
           </div>}
+      {!loading && !error && summary && <div className="grid grid-cols-2 gap-3 border-t border-base-300 px-4 py-3 text-sm sm:grid-cols-5">
+        <div><span className="block text-xs text-base-content/60">Today gross</span><strong className="tabular-nums">{pesos(summary.today_total_centavos)}</strong></div>
+        <div><span className="block text-xs text-base-content/60">Est. Tubo</span><strong className="tabular-nums">{summary.today_estimated_gross_profit_centavos == null ? '—' : pesos(summary.today_estimated_gross_profit_centavos)}</strong></div>
+        <div><span className="block text-xs text-base-content/60">Cash incl. Hulog</span><strong className="tabular-nums">{pesos(summary.today_payment_totals?.cash ?? 0)}</strong></div>
+        <div><span className="block text-xs text-base-content/60">GCash / E-wallet</span><strong className="tabular-nums">{pesos(summary.today_payment_totals?.ewallet ?? 0)}</strong></div>
+        <div><span className="block text-xs text-base-content/60">Utang</span><strong className="tabular-nums">{pesos(summary.today_payment_totals?.utang ?? 0)}</strong></div>
+      </div>}
     </div>
   );
 }
@@ -98,7 +114,7 @@ function SalesTrend({ rows, today, loading, error, onRetry }) {
         </div>
       </div>
       {loading ? <Loading variant="detail" /> : error ? <div className="p-4"><ErrorAlert error={error} onRetry={onRetry} /></div>
-        : series.every((row) => row.total_centavos === 0) ? <Empty>No sales during this period.</Empty>
+        : series.every((row) => row.total_centavos === 0) ? <ChartEmpty detail="No sales yet for this time range." />
           : <div className="p-3 sm:p-4">
             <div className="flex justify-between text-xs text-base-content/60"><span>{pesos(max)}</span><span>{pesos(0)}</span></div>
             <svg className="h-52 w-full" viewBox="0 0 720 205" role="img" aria-label={`${period[0].toUpperCase() + period.slice(1)} sales trend chart, ${periodDetail.toLowerCase()}`}>
@@ -147,7 +163,7 @@ function DoughnutChart({ segments, centerValue, centerLabel, valueLabel, descrip
           <li key={segment.label} className="flex items-center gap-2">
             <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: segment.color }} />
             <span className="min-w-0 flex-1 truncate">{segment.label}</span>
-            <strong className="text-right">{valueLabel(segment.value)}</strong>
+            <strong className="text-right tabular-nums">{valueLabel(segment.value)}</strong>
           </li>
         ))}
       </ul>
@@ -241,19 +257,22 @@ export default function Dashboard() {
       {x && (
         <>
           <div className="mb-4 grid grid-cols-12 gap-3">
-            <Card label="Total products" value={x.active_products} icon={<Package className="size-4" aria-hidden="true" />} />
-            <Card label="Low stock alerts" value={x.low_stock_count} icon={<TriangleAlert className="size-4" aria-hidden="true" />} tone={x.low_stock_count ? 'warning' : 'secondary'} />
-            <Card label="Out of stock items" value={x.inventory_status.out_of_stock_count} icon={<Boxes className="size-4" aria-hidden="true" />} tone={x.inventory_status.out_of_stock_count ? 'warning' : 'success'} />
-            <Card label="Today's sales" value={pesos(x.today_total_centavos)} icon={<WalletCards className="size-4" aria-hidden="true" />} tone="success" />
+            <Card label="Total products" value={x.active_products} icon={<Package className="size-4" aria-hidden="true" />} tone="success" />
+            <Card label="Low stock alerts" value={x.low_stock_count} icon={<TriangleAlert className="size-4" aria-hidden="true" />} tone="warning" />
+            <Card label="Out of stock items" value={x.inventory_status.out_of_stock_count} icon={<Boxes className="size-4" aria-hidden="true" />} tone="out" />
+            <Card label="Today's sales" value={pesos(x.today_total_centavos)} icon={<WalletCards className="size-4" aria-hidden="true" />} tone="success"
+              detail={<><span className="block">Tubo: {x.today_estimated_gross_profit_centavos == null ? 'Add costs to estimate' : pesos(x.today_estimated_gross_profit_centavos)}</span>
+                <span className="block">Cash incl. Hulog {pesos(x.today_payment_totals?.cash ?? 0)} · E-wallet {pesos(x.today_payment_totals?.ewallet ?? 0)} · Utang {pesos(x.today_payment_totals?.utang ?? 0)}</span></>} />
           </div>
           <div className="mb-4 flex flex-wrap gap-3">
             <QuickLink to="/pos" icon={<ShoppingCart className="size-5" aria-hidden="true" />} title="New sale" detail="Open checkout" primary />
+            <QuickLink to="/utang" icon={<WalletCards className="size-5" aria-hidden="true" />} title="Utang / Lista" detail="Customer tabs" />
             <QuickLink to="/products" icon={<Package className="size-5" aria-hidden="true" />} title="Products" detail="Browse catalog" />
             <QuickLink to="/inventory" icon={<Boxes className="size-5" aria-hidden="true" />} title="Inventory" detail="Manage stock" />
           </div>
           <div className="mb-3 grid grid-cols-12 gap-3">
             <div className="col-span-12 xl:col-span-7">
-              <DailySalesOverview rows={trendRows.slice(-7)} loading={trend.loading && !trend.data} error={trend.error} onRetry={trend.reload} />
+              <DailySalesOverview rows={trendRows.slice(-7)} summary={x} loading={trend.loading && !trend.data} error={trend.error} onRetry={trend.reload} />
             </div>
             <div className="col-span-12 xl:col-span-5">
               <InventoryStatus data={x.inventory_status} />

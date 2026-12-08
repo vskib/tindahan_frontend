@@ -113,7 +113,8 @@ export default function Account() {
             <ul className="list-disc space-y-1 ps-5 text-sm text-base-content/70">
               <li>Process sales and print receipts</li>
               <li>Browse active products without changing them</li>
-              <li>View summaries and history for your own sales</li>
+              <li>View your own sales history</li>
+              <li>Manage customer Utang and record Hulog payments</li>
             </ul>
           </div>
           <p className="mb-0 text-sm text-base-content/60 sm:col-span-2">Both roles can update their own password and log out.</p>

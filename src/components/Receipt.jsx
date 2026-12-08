@@ -16,8 +16,8 @@ export default function Receipt({ receipt, copy = false }) {
       <table>
         <thead className="sr-only"><tr><th scope="col">Item and quantity</th><th scope="col">Line total</th></tr></thead>
         <tbody>
-          {receipt.items.map((i) => (
-            <tr key={i.product_id}>
+          {receipt.items.map((i, index) => (
+            <tr key={i.product_id ?? `${i.product_name}-${index}`}>
               <td>
                 <div>{i.product_name}</div>
                 <div>&nbsp;&nbsp;{i.qty} × {pesos(i.unit_price_centavos)}{i.sale_unit === 'pack'
@@ -31,8 +31,11 @@ export default function Receipt({ receipt, copy = false }) {
       </table>
       <div className="sep" />
       <div className="row-split font-bold"><span>TOTAL</span><span>{pesos(receipt.total_centavos)}</span></div>
-      <div className="row-split"><span>Cash</span><span>{pesos(receipt.cash_received_centavos)}</span></div>
-      <div className="row-split"><span>Change</span><span>{pesos(receipt.change_centavos)}</span></div>
+      {receipt.payment_method && <div className="row-split"><span>Payment</span><span>{receipt.payment_method === 'ewallet' ? 'GCash / Maya' : receipt.payment_method === 'utang' ? `Utang · ${receipt.customer_name}` : 'Cash'}</span></div>}
+      {receipt.payment_method === 'utang'
+        ? <div className="row-split"><span>Balance due</span><span>{pesos(receipt.total_centavos)}</span></div>
+        : <div className="row-split"><span>{receipt.payment_method === 'ewallet' ? 'Collected' : 'Cash received'}</span><span>{pesos(receipt.cash_received_centavos)}</span></div>}
+      {receipt.payment_method !== 'utang' && <div className="row-split"><span>Change</span><span>{pesos(receipt.change_centavos)}</span></div>}
       <div className="sep" />
       <div className="text-center">Salamat po!</div>
     </div>
