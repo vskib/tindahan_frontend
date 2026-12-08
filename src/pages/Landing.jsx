@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowRight, ArrowUpRight, Check, Croissant, Milk, Search, Sparkles } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, Check, Croissant, FileDown, Milk, Search, Sparkles } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Loading } from '../components/Ui.jsx';
+import { generateUserGuidePdf } from '../utils/generateUserGuidePdf.js';
 
 const features = [
   {
@@ -30,6 +32,21 @@ function FeatureIcon({ children }) {
 
 export default function Landing() {
   const { status, message, retry } = useAuth();
+  const [isGeneratingGuide, setIsGeneratingGuide] = useState(false);
+  const [guideError, setGuideError] = useState('');
+
+  const downloadUserGuide = async () => {
+    setGuideError('');
+    setIsGeneratingGuide(true);
+    try {
+      await generateUserGuidePdf();
+    } catch (error) {
+      console.error('Unable to generate the user guide PDF.', error);
+      setGuideError('The user guide could not be downloaded. Please try again.');
+    } finally {
+      setIsGeneratingGuide(false);
+    }
+  };
 
   if (status === 'loading') return <div className="mx-auto w-full px-4 py-5"><Loading text="Loading…" variant="detail" /></div>;
   if (status === 'error') {
@@ -63,8 +80,13 @@ export default function Landing() {
           <p className="landing-lede">Manage sales, inventory, and everyday store operations in one simple place.</p>
           <div className="landing-actions">
             <Link className="landing-primary-button" to="/login">Open your store <ArrowRight className="size-4" aria-hidden="true" /></Link>
+            <button className="landing-guide-button" type="button" onClick={downloadUserGuide} disabled={isGeneratingGuide}>
+              <FileDown className="size-4" aria-hidden="true" />
+              {isGeneratingGuide ? 'Preparing PDF…' : 'Download User Guide (PDF)'}
+            </button>
             <a className="landing-secondary-link" href="#features">Explore <ArrowDown className="size-4" aria-hidden="true" /></a>
           </div>
+          {guideError && <p className="landing-guide-error" role="alert">{guideError}</p>}
           <div className="landing-note"><span className="landing-check"><Check className="size-3" aria-hidden="true" /></span> One helpful place for your whole store</div>
         </div>
 

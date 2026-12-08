@@ -316,6 +316,26 @@
 }
 .landing-primary-button:hover { transform: translateY(-2px); background: #203d63; box-shadow: 0 12px 24px rgb(20 43 74 / .18); }
 .landing-primary-button span { font-size: 1.1rem; }
+.landing-guide-button {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  padding: 0 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: .75rem;
+  color: #0f172a;
+  background: #fff;
+  font-size: .84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color .2s ease, color .2s ease, background .2s ease, opacity .2s ease;
+}
+.landing-guide-button:hover:not(:disabled) { border-color: #15803d; color: #15803d; background: #f0fdf4; }
+.landing-guide-button:disabled { cursor: progress; opacity: .65; }
+.landing-guide-button:focus-visible { outline: 3px solid rgb(21 128 61 / .25); outline-offset: 2px; }
+.landing-guide-error { margin: .75rem 0 0; color: #b91c1c; font-size: .82rem; }
 .landing-secondary-link { display: inline-flex; align-items: center; gap: .5rem; }
 .landing-note { display: flex; align-items: center; gap: .55rem; margin-top: 2rem; color: #7d8795; font-size: .77rem; }
 .landing-check { display: grid; width: 19px; height: 19px; place-items: center; border-radius: 50%; color: #35784d; background: #e7f4e9; font-size: .7rem; font-weight: 800; }
