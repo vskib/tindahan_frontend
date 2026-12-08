@@ -127,7 +127,7 @@ function ProductForm({ product, categoryOptions, onSaved, onClose }) {
               setImageFile(file);
             }} />
           {!imageFile && product?.image_path && <div className="mt-2 flex items-center gap-3">
-            <img src={productImageUrl(product.image_path)} alt="" className="h-16 w-16 rounded object-cover" />
+            <img src={productImageUrl(product.image_path)} alt="" className="h-16 w-16 rounded bg-slate-50 p-1 object-contain" />
             <span className="text-sm text-base-content/60">Current product image</span>
           </div>}
           {imageFile && <div className="mt-1 text-sm text-base-content/60">{imageFile.name}</div>}
@@ -257,7 +257,7 @@ export default function Products() {
               {rows.map((p) => (
                 <tr key={p.id} className={p.is_active ? '' : 'text-base-content/50'}>
                   <td><div className="flex items-center gap-2">
-                    {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-10 w-10 rounded object-cover" />}
+                    {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-10 w-10 rounded bg-slate-50 p-1 object-contain" />}
                     <span>{p.name}</span>
                   </div></td><td>{p.category || '—'}</td><td>{p.barcode ?? '—'}</td>
                   <td>{p.sale_mode === 'bundle' ? 'Bundle' : 'Individual'}</td>
