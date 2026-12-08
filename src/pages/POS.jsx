@@ -198,7 +198,12 @@ export default function POS() {
     ...list.map((p) => p.category).filter(Boolean),
   ])];
   return (
-    <div className="grid grid-cols-12 gap-3">
+    <>
+    <div className="pos-heading">
+      <div><h1>Point of sale</h1><p>Find products, build a cart, and check out your customer.</p></div>
+      <span className="pos-live">Ready for sales</span>
+    </div>
+    <div className="pos-workspace grid grid-cols-12">
       <div className="col-span-12 lg:col-span-7">
         <div className="mb-3 flex w-full flex-col gap-2 sm:flex-row sm:items-stretch">
           <input ref={searchRef} className="input input-bordered input-lg h-12 min-h-12 w-full min-w-0 sm:flex-1" placeholder="Search by name or scan barcode/SKU…"
@@ -329,5 +334,6 @@ export default function POS() {
         </Suspense>
       )}
     </div>
+    </>
   );
 }

@@ -148,7 +148,7 @@ export default function Inventory() {
   const [tab, setTab] = useState('stock');
   return (
     <>
-      <h1 className="mb-4 text-2xl font-bold">Inventory</h1>
+      <div className="inventory-heading"><h1>Inventory</h1><p>Keep stock levels accurate and review every movement.</p></div>
       <div className="tabs tabs-border mb-3" role="tablist">
         <button className={`tab ${tab === 'stock' ? 'tab-active' : ''}`} role="tab" aria-selected={tab === 'stock'} onClick={() => setTab('stock')}>Stock levels</button>
         <button className={`tab ${tab === 'history' ? 'tab-active' : ''}`} role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>Movement history</button>

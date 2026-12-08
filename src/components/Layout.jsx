@@ -36,16 +36,16 @@ export default function Layout() {
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
   return (
-    <div className="min-h-screen xl:grid xl:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="hidden flex-col border-r border-base-300 bg-base-100 p-4 xl:sticky xl:top-0 xl:flex xl:h-screen">
-        <div className="flex min-w-0 items-center gap-3 px-1 pb-3 md:px-2 md:pb-8">
+    <div className="app-shell min-h-screen xl:grid xl:grid-cols-[248px_minmax(0,1fr)]">
+      <aside className="app-sidebar hidden flex-col border-r border-base-300 bg-base-100 p-4 xl:sticky xl:top-0 xl:flex xl:h-screen">
+        <div className="app-brand flex min-w-0 items-center gap-3 px-1 pb-3 md:px-2 md:pb-8">
           <img className="h-10 w-10 shrink-0 object-contain" src="/grocery-store.png" alt="" />
           <span className="min-w-0 flex-1 whitespace-normal break-words text-base font-bold leading-tight">{profile.store_name}</span>
         </div>
         <div className="mb-2 px-3 text-xs font-bold tracking-widest text-base-content/50">WORKSPACE</div>
         <nav className="grid gap-1" aria-label="Main navigation">
           {navItems.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition hover:bg-base-200${isActive ? ' bg-primary/10 font-semibold text-primary' : ' text-base-content/70'}`}>
+            <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `app-nav-link flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition hover:bg-base-200${isActive ? ' bg-primary/10 font-semibold text-primary' : ' text-base-content/70'}`}>
               <NavIcon name={item.icon} />
               <span>{item.label}</span>
             </NavLink>
@@ -60,7 +60,7 @@ export default function Layout() {
         </div>
       </aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 border-b border-base-300 bg-base-100/95 px-4 backdrop-blur sm:px-6 xl:px-8">
+        <header className="app-topbar sticky top-0 z-30 border-b border-base-300 bg-base-100/95 px-4 backdrop-blur sm:px-6 xl:px-8">
           <div className="mx-auto flex min-h-16 max-w-screen-xl items-center justify-between gap-4 md:min-h-20">
             <div className="flex min-w-0 items-center gap-3">
               <img className="size-9 shrink-0 object-contain xl:hidden" src="/grocery-store.png" alt="" />
@@ -75,12 +75,12 @@ export default function Layout() {
             </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-screen-xl px-4 pb-24 pt-5 sm:px-6 sm:pt-6 xl:px-8 xl:pb-8"><Outlet /></main>
+        <main className="app-main mx-auto w-full max-w-screen-xl px-4 pb-24 pt-5 sm:px-6 sm:pt-6 xl:px-8 xl:pb-8"><Outlet /></main>
       </div>
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-base-300 bg-base-100/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur xl:hidden" aria-label="Main navigation">
+      <nav className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-base-300 bg-base-100/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur xl:hidden" aria-label="Main navigation">
         <div className="mx-auto flex max-w-3xl items-stretch justify-around">
           {navItems.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end} aria-label={item.label} className={({ isActive }) => `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-medium leading-tight transition${isActive ? ' text-primary' : ' text-base-content/65 hover:text-base-content'}`}>
+            <NavLink key={item.to} to={item.to} end={item.end} aria-label={item.label} className={({ isActive }) => `app-mobile-link flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-medium leading-tight transition${isActive ? ' text-primary' : ' text-base-content/65 hover:text-base-content'}`}>
               {({ isActive }) => (
                 <>
                   <NavIcon name={item.icon} />
