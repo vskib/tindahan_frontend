@@ -336,8 +336,8 @@ export default function POS() {
             return (
               <div className="relative col-span-6 md:col-span-6 2xl:col-span-4" key={p.id}>
                 <button className="pos-product-card w-full text-left focus-visible:outline" disabled={locked || outOfStock} onClick={() => add(p)}>
-                  <span className="pos-product-media">
-                    {p.image_path ? <img className="pos-product-image max-h-full max-w-full h-auto w-auto object-contain" src={productImageUrl(p.image_path)} alt="" /> : <Package className="pos-product-placeholder" aria-hidden="true" />}
+                  <span className="pos-product-media bg-transparent border-0">
+                    {p.image_path ? <img className="pos-product-image w-full h-full p-1 object-contain mix-blend-multiply" src={productImageUrl(p.image_path)} alt="" /> : <Package className="pos-product-placeholder" aria-hidden="true" />}
                   </span>
                   <span className="pos-product-details">
                     <span className="pos-product-name" title={p.name}>{p.name}</span>
