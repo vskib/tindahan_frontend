@@ -15,20 +15,18 @@ const Field = ({ id, label, hint, error, children }) => (
     {hint && !error && <div className="text-sm text-base-content/60">{hint}</div>}<FieldError msg={error} /></div>
 );
 
-const CATEGORIES = ['Beverages', 'Canned Goods', 'Dairy', 'Household', 'Personal Care', 'Rice & Noodles', 'Snacks', 'Other'];
-
 const FIELD_MAP = {
   price_centavos: 'price', sale_mode: 'saleMode', pack_size: 'packSize',
   pack_price_centavos: 'price',
   cost_centavos: 'cost', initial_stock: 'stock', category: 'category', image_path: 'image',
 };
 
-function ProductForm({ product, onSaved, onClose }) {
+function ProductForm({ product, categoryOptions, onSaved, onClose }) {
   const isNew = !product;
   const initialSaleMode = product?.sale_mode ?? (product?.pack_size != null ? 'bundle' : 'individual');
   const [f, setF] = useState({
     name: product?.name ?? '', barcode: product?.barcode ?? '',
-    category: product?.category ?? 'Other',
+    category: product?.category ?? '',
     saleMode: initialSaleMode,
     price: product
       ? centavosToInput(initialSaleMode === 'bundle' ? (product.pack_price_centavos ?? product.price_centavos) : product.price_centavos)
@@ -79,7 +77,7 @@ function ProductForm({ product, onSaved, onClose }) {
         sale_mode: f.saleMode,
         pack_size: f.saleMode === 'bundle' ? Number(f.packSize) : null,
         pack_price_centavos: f.saleMode === 'bundle' ? price : null,
-        category: f.category.trim() || 'Other',
+        category: f.category.trim() || null,
         cost_centavos: cost, low_stock_threshold: Number(f.threshold),
         image_path: uploadedPath ?? product?.image_path ?? null,
       };
@@ -114,7 +112,7 @@ function ProductForm({ product, onSaved, onClose }) {
         <Field id="name" error={errors.name} label="Product name"><input id="name" className={cls('name')} value={f.name} onChange={set('name')} /></Field>
         <Field id="barcode" error={errors.barcode} label="Barcode / SKU (optional)"><input id="barcode" className={cls('barcode')} value={f.barcode} onChange={set('barcode')} /></Field>
         <Field id="category" error={errors.category} label="Category"><input id="category" list="product-categories" className={cls('category')} value={f.category} onChange={set('category')} />
-          <datalist id="product-categories">{CATEGORIES.map((category) => <option key={category} value={category} />)}</datalist></Field>
+          <datalist id="product-categories">{categoryOptions.map((category) => <option key={category.id} value={category.name} />)}</datalist></Field>
         <Field id="image" error={errors.image} label="Product image" hint="Optional. JPG, PNG, or WebP; maximum 5 MB.">
           <input id="image" type="file" accept={PRODUCT_IMAGE_TYPES.join(',')} className="file-input file-input-bordered w-full"
             onChange={(e) => {
@@ -177,10 +175,15 @@ export default function Products() {
   const [page, setPage] = useState(1);
   const pageSize = 15;
   const list = useFetch(() => api(`/api/products?page=${page}&pageSize=${pageSize}&status=${status}&category=${encodeURIComponent(category)}&search=${encodeURIComponent(q)}`), [page, status, category, q]);
+  const categories = useFetch(() => api('/api/product-categories'), [isOwner]);
   const [editing, setEditing] = useState(null);   // null | 'new' | product
   const [archiving, setArchiving] = useState(null);
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
+  const [categoryModal, setCategoryModal] = useState(false);
+  const [categoryName, setCategoryName] = useState('');
+  const [categoryBusy, setCategoryBusy] = useState(false);
+  const [categoryError, setCategoryError] = useState(null);
 
   const toggleArchive = async () => {
     setArchiveBusy(true); setActionError(null);
@@ -189,17 +192,59 @@ export default function Products() {
     finally { setArchiveBusy(false); }
   };
   const rows = list.data?.data ?? [];
-  const categoryOptions = [...new Set([...CATEGORIES, ...rows.map((p) => p.category).filter(Boolean)])];
+  const categoryRows = categories.data?.data ?? [];
+  const categoryOptions = [...new Map([
+    ...categoryRows.map((item) => [item.name, item]),
+    ...rows.map((p) => p.category ? [p.category, { id: `product:${p.category}`, name: p.category }] : null).filter(Boolean),
+  ])].map(([, item]) => item);
+
+  const addCategory = async (event) => {
+    event.preventDefault();
+    if (categoryBusy) return;
+    setCategoryError(null);
+    const name = categoryName.trim();
+    if (!name) { setCategoryError('Enter a category name.'); return; }
+    if (name.length > 50) { setCategoryError('Category is too long (50 characters max).'); return; }
+    setCategoryBusy(true);
+    try {
+      await api('/api/product-categories', { method: 'POST', body: { name } });
+      setCategoryName('');
+      categories.reload();
+    } catch (e) {
+      setCategoryError(e.message);
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
+
+  const removeCategory = async (item) => {
+    if (categoryBusy) return;
+    setCategoryError(null);
+    setCategoryBusy(true);
+    try {
+      await api(`/api/product-categories/${item.id}`, { method: 'DELETE' });
+      if (category === item.name) setCategory('');
+      categories.reload();
+      list.reload();
+    } catch (e) {
+      setCategoryError(e.message);
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h1 className="mb-0 text-2xl font-bold">Products</h1>
-        {isOwner && <button className="btn btn-primary" onClick={() => setEditing('new')}>+ Add product</button>}
+        {isOwner && <div className="flex gap-2">
+          <button className="btn btn-outline btn-primary" onClick={() => { setCategoryError(null); setCategoryModal(true); }}>Manage categories</button>
+          <button className="btn btn-primary" onClick={() => setEditing('new')}>+ Add product</button>
+        </div>}
       </div>
       <div className="grid grid-cols-12 gap-2 mb-3">
         <div className="col-span-12 md:col-span-6"><input className="input input-bordered w-full" placeholder="Search by name, barcode, or category…" aria-label="Search products" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></div>
         <div className="col-span-12 md:col-span-3"><select className="select select-bordered w-full" aria-label="Filter by category" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
-          <option value="">All categories</option>{categoryOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select></div>
+          <option value="">All categories</option>{categoryOptions.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select></div>
         {isOwner && <div className="col-span-12 md:col-span-3"><select className="select select-bordered w-full" aria-label="Show" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
           <option value="active">Active products</option><option value="archived">Archived products</option><option value="all">All products</option></select></div>}
       </div>
@@ -214,7 +259,7 @@ export default function Products() {
                   <td><div className="flex items-center gap-2">
                     {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-10 w-10 rounded object-cover" />}
                     <span>{p.name}</span>
-                  </div></td><td>{p.category || 'Other'}</td><td>{p.barcode ?? '—'}</td>
+                  </div></td><td>{p.category || '—'}</td><td>{p.barcode ?? '—'}</td>
                   <td>{p.sale_mode === 'bundle' ? 'Bundle' : 'Individual'}</td>
                   <td className="money">{p.sale_mode === 'bundle'
                     ? `${p.pack_size} pcs for ${pesos(p.price_centavos)}`
@@ -235,7 +280,26 @@ export default function Products() {
         {list.data && rows.length === 0 && <Empty>{q ? 'No products match your search.' : 'No products yet.'}</Empty>}
         <div className="border-t border-base-300 px-4 py-3"><Pagination page={page} pageSize={pageSize} total={list.data?.total ?? 0} onPage={setPage} /></div>
       </div>
-      {editing && <ProductForm product={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload(); }} />}
+      {editing && <ProductForm product={editing === 'new' ? null : editing} categoryOptions={categoryOptions} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload(); categories.reload(); }} />}
+      {categoryModal && (
+        <Modal title="Manage categories" onClose={() => setCategoryModal(false)}
+          footer={<button className="btn btn-outline btn-secondary" onClick={() => setCategoryModal(false)}>Close</button>}>
+          {categoryError && <div className="alert alert-error">{categoryError}</div>}
+          <form className="mb-4 flex gap-2" onSubmit={addCategory}>
+            <input className="input input-bordered w-full" aria-label="New category name" placeholder="New category name" value={categoryName} onChange={(e) => setCategoryName(e.target.value)} />
+            <button className="btn btn-primary" disabled={categoryBusy}>{categoryBusy ? <Spin /> : null}Add</button>
+          </form>
+          <div className="space-y-2">
+            {categoryRows.map((item) => (
+              <div className="flex items-center justify-between rounded-lg border border-base-300 px-3 py-2" key={item.id}>
+                <span>{item.name}</span>
+                <button className="btn btn-sm btn-outline btn-error" disabled={categoryBusy} onClick={() => removeCategory(item)}>Remove</button>
+              </div>
+            ))}
+            {categoryRows.length === 0 && <Empty>No categories yet.</Empty>}
+          </div>
+        </Modal>
+      )}
       {archiving && (
         <Modal title={archiving.is_active ? 'Archive product?' : 'Restore product?'} onClose={() => setArchiving(null)}
           footer={<><button className="btn btn-outline btn-secondary" onClick={() => setArchiving(null)} disabled={archiveBusy}>Cancel</button>

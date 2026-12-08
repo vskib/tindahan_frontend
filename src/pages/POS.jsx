@@ -12,7 +12,6 @@ import { ErrorAlert, Loading, Empty, Spin } from '../components/Ui.jsx';
 
 const BarcodeScanner = lazy(() => import('../components/BarcodeScanner.jsx'));
 const QUICK_CASH = [2000, 5000, 10000, 50000, 100000];   // centavos: ₱20 ₱50 ₱100 ₱500 ₱1,000
-const CATEGORIES = ['Beverages', 'Canned Goods', 'Dairy', 'Household', 'Personal Care', 'Rice & Noodles', 'Snacks', 'Other'];
 const CHECKOUT_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function readPendingAttempt(storageKey) {
@@ -43,6 +42,7 @@ export default function POS() {
   const q = useDebounced(search, 250);
   const [category, setCategory] = useState('');
   const products = useFetch(() => api(`/api/products?pageSize=30&category=${encodeURIComponent(category)}&search=${encodeURIComponent(q)}`), [q, category]);
+  const categories = useFetch(() => api('/api/product-categories'), []);
 
   const [cart, setCart] = useState(restoredAttempt?.cart ?? []);
   const [cashText, setCashText] = useState(restoredAttempt?.cashText ?? '');
@@ -193,7 +193,10 @@ export default function POS() {
   };
 
   const list = products.data?.data ?? [];
-  const categoryOptions = [...new Set([...CATEGORIES, ...list.map((p) => p.category).filter(Boolean)])];
+  const categoryOptions = [...new Set([
+    ...(categories.data?.data ?? []).map((item) => item.name),
+    ...list.map((p) => p.category).filter(Boolean),
+  ])];
   return (
     <div className="grid grid-cols-12 gap-3">
       <div className="col-span-12 lg:col-span-7">
@@ -215,7 +218,7 @@ export default function POS() {
               <button className="product-tile btn btn-outline btn-primary h-auto min-h-22 w-full flex-col items-start gap-1 p-2 text-left" disabled={locked || p.stock_qty < (p.sale_mode === 'bundle' ? p.pack_size : 1)} onClick={() => add(p)}>
                 {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-40 w-full rounded bg-white p-1 object-contain" />}
                 <div className="w-full min-w-0 whitespace-normal break-words text-left font-semibold leading-snug">{p.name}</div>
-                <div className="w-full min-w-0 whitespace-normal break-words text-xs leading-normal text-base-content/60">{p.category || 'Other'}</div>
+                <div className="w-full min-w-0 whitespace-normal break-words text-xs leading-normal text-base-content/60">{p.category || '—'}</div>
                 {p.sale_mode === 'bundle'
                   ? <div className="text-xl">Bundle sale · {p.pack_size} pcs for {pesos(p.price_centavos)}</div>
                   : <div className="text-xl">{pesos(p.price_centavos)} each</div>}
