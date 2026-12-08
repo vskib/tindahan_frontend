@@ -3,6 +3,7 @@ import { TriangleAlert } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useDebounced, useFetch } from '../lib/hooks.js';
 import { REASONS, formatDateTime } from '../lib/format.js';
+import { pesos } from '../lib/money.js';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { Empty, ErrorAlert, Loading, Spin } from '../components/Ui.jsx';
@@ -94,6 +95,10 @@ function StockTab() {
   const rows = list.data?.data ?? [];
   return (
     <>
+      <div className="inventory-kpis" aria-label="Inventory summary">
+        <div className="inventory-kpi"><div className="inventory-kpi-label">Total products</div><div className="inventory-kpi-value">{list.data?.total ?? '—'}</div></div>
+        <div className="inventory-kpi"><div className="inventory-kpi-label">Low stock alerts</div><div className="inventory-kpi-value">{low.data?.total ?? '—'}</div></div>
+      </div>
       <div className="card mb-3 border border-base-300 bg-base-100 shadow-sm">
         <div className="flex items-center gap-2 border-b border-base-300 bg-base-100 px-4 py-3"><TriangleAlert className="size-4 text-warning" aria-hidden="true" /><strong>Low stock</strong> {low.data && <span className="badge badge-warning ms-1">{low.data.total}</span>}</div>
         <div className="card-body">
@@ -106,12 +111,17 @@ function StockTab() {
       </div>
       <input className="input input-bordered w-full mb-3" placeholder="Search products to adjust…" aria-label="Search products" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
       <ErrorAlert error={list.error} onRetry={list.reload} />
-      <div className="card border border-base-300 bg-base-100 shadow-sm"><div className="overflow-x-auto">
-        <table className="table mb-0"><thead><tr><th>Product</th><th className="text-right">In stock</th><th className="text-right">Warn at</th><th /></tr></thead>
+      <div className="card border border-base-300 bg-base-100 shadow-sm"><div className="inventory-table-scroll overflow-x-auto">
+        <table className="table mb-0"><thead><tr><th>Product</th><th>SKU / Barcode</th><th>Category</th><th className="text-right">In stock</th><th className="text-right">Warn at</th><th className="text-right">Sale price</th><th className="text-right">Actions</th></tr></thead>
           <tbody>{rows.map((p) => (
-            <tr key={p.id}><td>{p.name}</td>
-              <td className="money">{p.stock_qty} {p.stock_qty <= p.low_stock_threshold && <span className="badge badge-warning ms-1">{p.stock_qty === 0 ? 'Out' : 'Low'}</span>}</td>
+            <tr key={p.id}><td className="font-semibold">{p.name}</td><td className="tabular-nums text-sm text-base-content/65">{p.barcode ?? '—'}</td><td>{p.category || '—'}</td>
+              <td className="money">{p.stock_qty} {p.stock_qty === 0
+                ? <span className="badge inventory-status-out ms-1">Out</span>
+                : p.stock_qty <= p.low_stock_threshold
+                  ? <span className="badge inventory-status-low ms-1">Low</span>
+                  : <span className="badge inventory-status-in ms-1">In stock</span>}</td>
               <td className="money">{p.low_stock_threshold}</td>
+              <td className="money">{pesos(p.price_centavos)}</td>
               <td className="text-right whitespace-nowrap">
                 <button className="btn btn-sm btn-outline btn-primary me-1" onClick={() => setAdjusting({ ...p, count: true })}>Count stock</button>
                 <button className="btn btn-sm btn-primary" onClick={() => setAdjusting(p)}>Add / adjust stock</button>
@@ -132,7 +142,7 @@ function HistoryTab() {
   return (
     <>
       <ErrorAlert error={list.error} onRetry={list.reload} />
-      <div className="card border border-base-300 bg-base-100 shadow-sm"><div className="overflow-x-auto">
+      <div className="card border border-base-300 bg-base-100 shadow-sm"><div className="inventory-table-scroll overflow-x-auto">
         <table className="table table-xs mb-0"><thead><tr><th>When</th><th>Product</th><th className="text-right">Change</th><th className="text-right">Stock after</th><th>Reason</th><th>Note</th><th>By</th></tr></thead>
           <tbody>{rows.map((m) => (
             <tr key={m.id}><td className="whitespace-nowrap">{formatDateTime(m.created_at)}</td><td>{m.product?.name}</td>

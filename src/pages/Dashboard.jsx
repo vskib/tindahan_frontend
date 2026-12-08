@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Boxes, ChartNoAxesCombined, Package, RefreshCw, ShoppingCart, TriangleAlert, WalletCards } from 'lucide-react';
+import { ArrowRight, Boxes, Package, RefreshCw, ShoppingCart, TriangleAlert, WalletCards } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useFetch } from '../lib/hooks.js';
 import { addDays, formatDateTime, todayYmd } from '../lib/format.js';
@@ -14,7 +14,7 @@ const Card = ({ label, value, icon, tone = 'primary' }) => {
   return (
     <div className="col-span-6 lg:col-span-3"><div className="card h-full border border-base-300 bg-base-100 shadow-sm"><div className="card-body gap-2 p-4">
       <div className="flex items-center justify-between"><div className="text-sm text-base-content/60">{label}</div><span className={`badge ${iconClass}`}>{icon}</span></div>
-      <div className={`mt-2 text-2xl font-bold ${toneClass}`}>{value}</div></div></div></div>
+      <div className={`mt-2 text-2xl font-bold tabular-nums ${toneClass}`}>{value}</div></div></div></div>
   );
 };
 
@@ -240,16 +240,16 @@ export default function Dashboard() {
       {!x && d.loading && <Loading variant="dashboard" />}
       {x && (
         <>
+          <div className="mb-4 grid grid-cols-12 gap-3">
+            <Card label="Total products" value={x.active_products} icon={<Package className="size-4" aria-hidden="true" />} />
+            <Card label="Low stock alerts" value={x.low_stock_count} icon={<TriangleAlert className="size-4" aria-hidden="true" />} tone={x.low_stock_count ? 'warning' : 'secondary'} />
+            <Card label="Out of stock items" value={x.inventory_status.out_of_stock_count} icon={<Boxes className="size-4" aria-hidden="true" />} tone={x.inventory_status.out_of_stock_count ? 'warning' : 'success'} />
+            <Card label="Today's sales" value={pesos(x.today_total_centavos)} icon={<WalletCards className="size-4" aria-hidden="true" />} tone="success" />
+          </div>
           <div className="mb-4 flex flex-wrap gap-3">
             <QuickLink to="/pos" icon={<ShoppingCart className="size-5" aria-hidden="true" />} title="New sale" detail="Open checkout" primary />
             <QuickLink to="/products" icon={<Package className="size-5" aria-hidden="true" />} title="Products" detail="Browse catalog" />
             <QuickLink to="/inventory" icon={<Boxes className="size-5" aria-hidden="true" />} title="Inventory" detail="Manage stock" />
-          </div>
-          <div className="mb-4 grid grid-cols-12 gap-3">
-            <Card label="Today's sales" value={pesos(x.today_total_centavos)} icon={<WalletCards className="size-4" aria-hidden="true" />} tone="success" />
-            <Card label="Transactions today" value={x.today_transactions} icon={<ChartNoAxesCombined className="size-4" aria-hidden="true" />} />
-            <Card label="Active products" value={x.active_products} icon={<Package className="size-4" aria-hidden="true" />} />
-            <Card label="Low-stock products" value={x.low_stock_count} icon={<TriangleAlert className="size-4" aria-hidden="true" />} tone={x.low_stock_count ? 'warning' : 'secondary'} />
           </div>
           <div className="mb-3 grid grid-cols-12 gap-3">
             <div className="col-span-12 xl:col-span-7">

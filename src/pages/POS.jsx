@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef, useState } from 'react';
-import { Printer, X } from 'lucide-react';
+import { CreditCard, Minus, Package, Plus, Printer, ScanBarcode, Search, X } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { isAmbiguous } from '../lib/checkout.js';
@@ -205,46 +205,61 @@ export default function POS() {
       <span className="pos-live">Ready for sales</span>
     </div>
     <div className="pos-workspace grid grid-cols-12">
-      <div className="col-span-12 lg:col-span-7">
+      <section className="pos-product-panel col-span-12 lg:col-span-8" aria-label="Product catalog">
         <div className="mb-3 flex w-full flex-col gap-2 sm:flex-row sm:items-stretch">
-          <input ref={searchRef} className="input input-bordered input-lg h-12 min-h-12 w-full min-w-0 sm:flex-1" placeholder="Search by name or scan barcode/SKU…"
-            aria-label="Search products by name or barcode" autoFocus value={search} disabled={locked}
-            onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} />
-          <button className="btn btn-outline btn-primary h-12 min-h-12 w-full shrink-0 sm:w-auto" type="button" disabled={locked} onClick={() => setScannerOpen(true)}>Scan barcode</button>
+          <div className="pos-search-wrap min-w-0 flex-1">
+            <Search className="pos-search-icon" aria-hidden="true" />
+            <input ref={searchRef} className="input input-bordered input-lg h-12 min-h-12 w-full" placeholder="Search name, SKU, or barcode…"
+              aria-label="Search products by name or barcode" autoFocus value={search} disabled={locked}
+              onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} />
+            <span className="pos-search-hint">Search products</span>
+          </div>
+          <button className="btn btn-outline btn-primary h-12 min-h-12 w-full shrink-0 sm:w-auto" type="button" disabled={locked} onClick={() => setScannerOpen(true)}>
+            <ScanBarcode className="size-4" aria-hidden="true" />Scan barcode
+          </button>
         </div>
-        <select className="select select-bordered w-full mb-3" aria-label="Filter by category" value={category} disabled={locked} onChange={(e) => setCategory(e.target.value)}>
-          <option value="">All categories</option>{categoryOptions.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select>
+        <div className="pos-category-list" role="group" aria-label="Filter by category">
+          <button type="button" className="pos-category-pill" aria-pressed={!category} disabled={locked} onClick={() => setCategory('')}>All products</button>
+          {categoryOptions.map((item) => (
+            <button type="button" key={item} className="pos-category-pill" aria-pressed={category === item} disabled={locked} onClick={() => setCategory(item)}>{item}</button>
+          ))}
+        </div>
         <ErrorAlert error={products.error} onRetry={products.reload} />
         {products.loading && !products.data && <Loading variant="grid" />}
         {products.data && list.length === 0 && <Empty>No products found.</Empty>}
-        <div className="grid grid-cols-12 gap-2">
-          {list.map((p) => (
-            <div className="col-span-6 md:col-span-4" key={p.id}>
-              <button className="product-tile btn btn-outline btn-primary h-auto min-h-22 w-full flex-col items-start gap-1 p-2 text-left" disabled={locked || p.stock_qty < (p.sale_mode === 'bundle' ? p.pack_size : 1)} onClick={() => add(p)}>
-                {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-40 w-full rounded bg-white p-1 object-contain" />}
-                <div className="w-full min-w-0 whitespace-normal break-words text-left font-semibold leading-snug">{p.name}</div>
-                <div className="w-full min-w-0 whitespace-normal break-words text-xs leading-normal text-base-content/60">{p.category || '—'}</div>
-                {p.sale_mode === 'bundle'
-                  ? <div className="text-xl">Bundle sale · {p.pack_size} pcs for {pesos(p.price_centavos)}</div>
-                  : <div className="text-xl">{pesos(p.price_centavos)} each</div>}
-                {p.stock_qty < (p.sale_mode === 'bundle' ? p.pack_size : 1)
-                  ? <span className="badge badge-neutral">Out of stock</span>
-                  : p.sale_mode === 'bundle'
-                    ? <span className="badge badge-ghost border-base-300">{Math.floor(p.stock_qty / p.pack_size)} bundles in stock</span>
-                    : p.stock_qty <= p.low_stock_threshold
-                      ? <span className="badge badge-warning">Only {p.stock_qty} left</span>
-                      : <span className="badge badge-ghost border-base-300">{p.stock_qty} in stock</span>}
-              </button>
-            </div>
-          ))}
+        <div className="grid grid-cols-12 gap-3">
+          {list.map((p) => {
+            const outOfStock = p.stock_qty < (p.sale_mode === 'bundle' ? p.pack_size : 1);
+            const lowStock = p.sale_mode !== 'bundle' && p.stock_qty <= p.low_stock_threshold;
+            const available = p.sale_mode === 'bundle' ? Math.floor(p.stock_qty / p.pack_size) : p.stock_qty;
+            return (
+              <div className="col-span-6 md:col-span-6 2xl:col-span-4" key={p.id}>
+                <button className="pos-product-card w-full text-left focus-visible:outline" disabled={locked || outOfStock} onClick={() => add(p)}>
+                  <span className="pos-product-media">
+                    {p.image_path ? <img src={productImageUrl(p.image_path)} alt="" /> : <Package className="pos-product-placeholder" aria-hidden="true" />}
+                  </span>
+                  <span className="pos-product-details">
+                    <span className="pos-product-name" title={p.name}>{p.name}</span>
+                    <span className="pos-product-sku">{p.barcode ? `SKU ${p.barcode}` : p.category || 'No SKU'}</span>
+                    <span className="pos-product-price">{pesos(p.price_centavos)}{p.sale_mode === 'bundle' ? ` / ${p.pack_size}-pc pack` : ''}</span>
+                  </span>
+                  <span className={`pos-product-stock badge ${outOfStock ? 'inventory-status-out' : lowStock ? 'inventory-status-low' : 'inventory-status-in'}`}>
+                    {outOfStock ? 'Out of stock' : p.sale_mode === 'bundle' ? `${available} bundles in stock` : lowStock ? `${available} left` : `${available} in stock`}
+                  </span>
+                </button>
+              </div>
+            );
+          })}
         </div>
-      </div>
+      </section>
 
-      <div className="col-span-12 lg:col-span-5">
-        <div className="card border border-base-300 bg-base-100 shadow-sm lg:sticky lg:top-4">
-          <div className="flex items-center justify-between border-b border-base-300 px-4 py-3"><strong>Cart</strong><span className="text-base-content/60">{cartCount(cart)} item(s)</span></div>
-          <div className="card-body p-0">
+      <aside className="col-span-12 lg:col-span-4" aria-label="Current order">
+        <div className="pos-cart-panel card border border-base-300 bg-base-100 shadow-sm">
+          <div className="pos-cart-header flex items-center justify-between border-b border-base-300 px-4 py-3">
+            <div><strong className="text-base">Current order</strong><div className="text-xs text-base-content/60">Review items before charging</div></div>
+            <span className="badge badge-neutral">{cartCount(cart)} items</span>
+          </div>
+          <div className="pos-cart-items">
             {cart.length === 0 ? <Empty>Cart is empty. Tap a product to add it.</Empty> : (
               <table className="table table-xs mb-0">
                 <tbody>
@@ -257,10 +272,10 @@ export default function POS() {
                       </div></td>
                       <td style={{ width: 150 }}>
                         <div className="join">
-                          <button className="btn btn-outline btn-secondary btn-sm join-item" aria-label={`Decrease ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty - 1)}>−</button>
-                          <input className="input input-bordered input-sm join-item w-full text-center" inputMode="numeric" aria-label={`Quantity of ${l.name}`} value={l.qty} disabled={locked}
+                          <button type="button" className="pos-quantity-step btn btn-outline join-item" aria-label={`Decrease ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty - 1)}><Minus className="size-4" aria-hidden="true" /></button>
+                          <input className="pos-quantity-input input input-bordered join-item text-center" inputMode="numeric" aria-label={`Quantity of ${l.name}`} value={l.qty} disabled={locked}
                             onChange={(e) => changeQty(l, parseInt(e.target.value, 10))} />
-                          <button className="btn btn-outline btn-secondary btn-sm join-item" aria-label={`Increase ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty + 1)}>+</button>
+                          <button type="button" className="pos-quantity-step btn btn-outline join-item" aria-label={`Increase ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty + 1)}><Plus className="size-4" aria-hidden="true" /></button>
                         </div>
                       </td>
                       <td className="money">{pesos(l.price_centavos * l.qty)}</td>
@@ -272,47 +287,51 @@ export default function POS() {
               </table>
             )}
           </div>
-          <div className="space-y-2 border-t border-base-300 p-4">
-            <div className="flex justify-between items-end mb-2">
-              <span className="text-base-content/60">Total due</span>
-              <span className="cart-total" data-testid="total">{pesos(total)}</span>
-            </div>
-            <label className="label-text block font-medium mb-1" htmlFor="cash">Cash received (₱)</label>
-            <input id="cash" className={`input input-bordered input-lg w-full ${cashText && cash === null ? 'input-error' : ''}`} inputMode="decimal" placeholder="0.00"
-              value={cashText} disabled={locked} onChange={(e) => setCashText(e.target.value)} />
-            {cashText && cash === null && <div className="text-sm text-error">Enter a valid amount, like 100 or 100.50.</div>}
-            <div className="flex flex-wrap gap-1 my-2">
-              <button className="btn btn-sm btn-outline btn-secondary" disabled={locked || total === 0} onClick={() => setCashText(centavosToInput(total))}>Exact</button>
-              {QUICK_CASH.map((c) => <button key={c} className="btn btn-sm btn-outline btn-secondary" disabled={locked} onClick={() => setCashText(centavosToInput(c))}>{pesos(c).replace('.00', '')}</button>)}
-            </div>
-            {cash !== null && cart.length > 0 && (enough
-              ? <div className="change-box text-success" data-testid="change">Change: {pesos(cash - total)}</div>
-              : <div className="text-error font-semibold" data-testid="short">Short by {pesos(total - cash)}</div>)}
-
-            {message && <div className={`alert alert-${message.kind === 'danger' ? 'error' : message.kind} mt-2 mb-0`} role="alert">{message.text}</div>}
-
-            {phase === 'unknown' && (
-              <div className="alert alert-warning mt-2 mb-0" role="alert">
-                <strong>We could not confirm whether this sale was saved.</strong>
-                <div className="text-sm my-1">Do not start a new sale yet. First check if it was saved.</div>
-                <div className="flex gap-2 flex-wrap">
-                  <button className="btn btn-sm btn-neutral" onClick={checkStatus} disabled={checking}>{checking && <Spin />}Check if it was saved</button>
-                  <button className="btn btn-sm btn-outline btn-neutral" onClick={submit} disabled={checking}>Try this same sale again</button>
-                </div>
+          <div className="pos-cart-footer">
+            <div className="pos-payment-details">
+              <div className="flex items-center justify-between border-b border-base-300 pb-2 text-sm">
+                <span className="text-base-content/60">Subtotal</span><span className="money font-medium">{pesos(total)}</span>
               </div>
-            )}
+              <div className="flex justify-between items-end py-2">
+                <span className="text-base-content/60">Total due</span>
+                <span className="cart-total" data-testid="total">{pesos(total)}</span>
+              </div>
+              <label className="label-text block font-medium mb-1" htmlFor="cash">Cash received (₱)</label>
+              <input id="cash" className={`input input-bordered input-lg w-full ${cashText && cash === null ? 'input-error' : ''}`} inputMode="decimal" placeholder="0.00"
+                value={cashText} disabled={locked} onChange={(e) => setCashText(e.target.value)} />
+              {cashText && cash === null && <div className="text-sm text-error">Enter a valid amount, like 100 or 100.50.</div>}
+              <div className="flex flex-wrap gap-1 my-2">
+                <button className="btn btn-sm btn-outline btn-secondary" disabled={locked || total === 0} onClick={() => setCashText(centavosToInput(total))}>Exact</button>
+                {QUICK_CASH.map((c) => <button key={c} className="btn btn-sm btn-outline btn-secondary" disabled={locked} onClick={() => setCashText(centavosToInput(c))}>{pesos(c).replace('.00', '')}</button>)}
+              </div>
+              {cash !== null && cart.length > 0 && (enough
+                ? <div className="change-box text-success" data-testid="change">Change: {pesos(cash - total)}</div>
+                : <div className="text-error font-semibold" data-testid="short">Short by {pesos(total - cash)}</div>)}
 
+              {message && <div className={`pos-message alert alert-${message.kind === 'danger' ? 'error' : message.kind} mt-2 mb-0`} role="alert" aria-live="polite">{message.text}</div>}
+
+              {phase === 'unknown' && (
+                <div className="alert alert-warning mt-2 mb-0" role="alert">
+                  <strong>We could not confirm whether this sale was saved.</strong>
+                  <div className="text-sm my-1">Do not start a new sale yet. First check if it was saved.</div>
+                  <div className="flex gap-2 flex-wrap">
+                    <button className="btn btn-sm btn-neutral" onClick={checkStatus} disabled={checking}>{checking && <Spin />}Check if it was saved</button>
+                    <button className="btn btn-sm btn-outline btn-neutral" onClick={submit} disabled={checking}>Try this same sale again</button>
+                  </div>
+                </div>
+              )}
+              {phase === 'idle' && cart.length > 0 && (
+                <button className="btn btn-ghost btn-sm text-base-content/60 w-full mt-1" onClick={() => { setCart([]); setCashText(''); setMessage(null); }}>Clear cart</button>
+              )}
+            </div>
             {phase !== 'unknown' && (
-              <button className="btn btn-success btn-lg w-full mt-3" disabled={!canPay} onClick={submit}>
-                {phase === 'submitting' ? <><Spin />Saving…</> : 'Complete sale'}
+              <button className="pos-checkout-button btn btn-primary btn-lg w-full" disabled={!canPay} onClick={submit}>
+                {phase === 'submitting' ? <><Spin />Saving…</> : <><CreditCard className="size-5" aria-hidden="true" />Complete sale</>}
               </button>
-            )}
-            {phase === 'idle' && cart.length > 0 && (
-              <button className="btn btn-ghost btn-sm text-base-content/60 w-full mt-1" onClick={() => { setCart([]); setCashText(''); setMessage(null); }}>Clear cart</button>
             )}
           </div>
         </div>
-      </div>
+      </aside>
 
       {phase === 'done' && receipt && (
         <Modal title="Sale complete ✔" dismissible={false} onClose={nextCustomer}
