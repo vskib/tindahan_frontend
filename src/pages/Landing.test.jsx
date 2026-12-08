@@ -22,14 +22,14 @@ describe('Landing user guide download', () => {
     const user = userEvent.setup();
     render(<MemoryRouter><Landing /></MemoryRouter>);
 
-    expect(screen.getAllByText('TindaFlow')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'TindaFlow home' })).toBeInTheDocument();
     expect(screen.queryByText('Che’s Tindahan')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Download User Guide (PDF)' }));
+    await user.click(screen.getByRole('button', { name: 'Gabay sa Tindahan (PDF)' }));
 
-    const loadingButton = screen.getByRole('button', { name: 'Preparing PDF…' });
+    const loadingButton = screen.getByRole('button', { name: /Preparing/ });
     expect(loadingButton).toBeDisabled();
     finishGeneration();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Download User Guide (PDF)' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gabay sa Tindahan (PDF)' })).toBeEnabled());
   });
 
   it('shows a clear error if generating the guide fails', async () => {
@@ -38,9 +38,34 @@ describe('Landing user guide download', () => {
     const user = userEvent.setup();
     render(<MemoryRouter><Landing /></MemoryRouter>);
 
-    await user.click(screen.getByRole('button', { name: 'Download User Guide (PDF)' }));
+    await user.click(screen.getByRole('button', { name: 'Gabay sa Tindahan (PDF)' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The user guide could not be downloaded. Please try again.');
     vi.restoreAllMocks();
+  });
+
+  it('updates the sample checkout and change without submitting a real sale', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><Landing /></MemoryRouter>);
+
+    await user.click(screen.getByRole('button', { name: 'Add Alaska Evap, ₱40.00' }));
+    await user.type(screen.getByRole('spinbutton', { name: 'Cash received' }), '50');
+
+    expect(screen.getByText('₱10.00')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Complete Sale' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Demo sale complete. Salamat!');
+  });
+
+  it('scrolls to landing sections without changing the HashRouter route', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><Landing /></MemoryRouter>);
+    const featureSection = document.getElementById('features');
+    featureSection.scrollIntoView = vi.fn();
+    const currentHash = window.location.hash;
+
+    await user.click(screen.getAllByRole('link', { name: 'Features' })[0]);
+
+    expect(featureSection.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    expect(window.location.hash).toBe(currentHash);
   });
 });
