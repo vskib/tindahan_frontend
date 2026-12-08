@@ -44,7 +44,7 @@ function readPendingAttempt(storageKey) {
 }
 
 export default function POS() {
-  const { profile } = useAuth();
+  const { profile, isOwner } = useAuth();
   const storageKey = profile?.id ? `che-tindahan:pending-checkout:${profile.id}` : null;
   const [restoredAttempt] = useState(() => readPendingAttempt(storageKey));
   const [search, setSearch] = useState('');
@@ -297,7 +297,7 @@ export default function POS() {
       <div><h1>Sell</h1><p>Find products, build an order, and complete the sale.</p></div>
       <span className="pos-live">Ready to sell</span>
     </div>
-    <CashDrawer />
+    {!isOwner && <CashDrawer />}
     <div className="pos-workspace grid grid-cols-12">
       <section className="pos-product-panel col-span-12 lg:col-span-8" aria-label="Product catalog">
         <div className="mb-3 flex w-full flex-col gap-2 sm:flex-row sm:items-stretch">
