@@ -362,8 +362,8 @@ export default function POS() {
 
       <aside className="col-span-12 lg:col-span-4" aria-label="Current order">
         <div className="pos-cart-panel card border border-base-300 bg-base-100 shadow-sm">
-          <div className="pos-cart-header flex items-center justify-between border-b border-base-300 px-4 py-3">
-            <div><strong className="text-base">Current order</strong><div className="text-xs text-base-content/60">Review items before charging</div></div>
+          <div className="pos-cart-header flex items-center justify-between border-b border-base-300 px-4 py-2">
+            <strong className="text-base">Current order</strong>
             <span className="badge badge-neutral">{cartCount(cart)} items</span>
           </div>
           <div className="pos-cart-items">
