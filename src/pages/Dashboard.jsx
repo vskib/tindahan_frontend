@@ -1,14 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Boxes, Package, RefreshCw, ShoppingCart, TriangleAlert, WalletCards } from 'lucide-react';
-import { useAuth } from '../auth/AuthContext.jsx';
 import { api } from '../lib/api.js';
 import { useFetch } from '../lib/hooks.js';
 import { addDays, formatDateTime, todayYmd } from '../lib/format.js';
 import { pesos } from '../lib/money.js';
 import { buildSalesTrend, buildSalesTrendPeriods } from '../lib/salesTrend.js';
-import CashDrawer from '../components/CashDrawer.jsx';
-import SalesReportModal from '../components/SalesReportModal.jsx';
 import { Empty, ErrorAlert, Loading } from '../components/Ui.jsx';
 
 const Card = ({ label, value, icon, tone = 'primary', detail }) => {
@@ -32,10 +29,6 @@ const QuickLink = ({ to, icon, title, detail, primary = false }) => (
 const dateLabel = (day, options) => new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', ...options })
   .format(new Date(`${day}T12:00:00Z`));
 const PERIOD_LABELS = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
-const weekStart = (ymd) => {
-  const weekday = new Date(`${ymd}T00:00:00Z`).getUTCDay();
-  return addDays(ymd, -((weekday + 6) % 7));
-};
 
 function ChartEmpty({ detail }) {
   return <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
@@ -245,32 +238,11 @@ function SalesByCategory({ data, loading, error, onRetry }) {
 }
 
 export default function Dashboard() {
-  const auth = useAuth();
-  const profile = auth?.profile;
   const d = useFetch(() => api('/api/dashboard'), []);
   const today = todayYmd();
   const trendFrom = addDays(today, -364);
   const trend = useFetch(() => api(`/api/reports/daily-sales?from=${trendFrom}&to=${today}`), [trendFrom, today]);
   const productSales = useFetch(() => api('/api/reports/product-sales'), []);
-  const [reportRequested, setReportRequested] = useState(false);
-  const [reportFilter, setReportFilter] = useState('today');
-  const [customFrom, setCustomFrom] = useState(today);
-  const [customTo, setCustomTo] = useState(today);
-  const reportFrom = reportFilter === 'today' ? today
-    : reportFilter === 'week' ? weekStart(today)
-      : reportFilter === 'month' ? `${today.slice(0, 7)}-01` : customFrom;
-  const reportTo = reportFilter === 'custom' ? customTo : today;
-  const reportPeriod = reportFilter === 'week' ? 'week' : reportFilter === 'month' ? 'month' : 'day';
-  const reportRangeError = !reportFrom || !reportTo ? 'Select a start and end date.' : reportTo < reportFrom ? 'The end date must be on or after the start date.' : null;
-  const report = useFetch(() => reportRequested
-    ? api(`/api/reports/period-sales?from=${reportFrom}&to=${reportTo}&period=${reportPeriod}`)
-    : Promise.resolve(null), [reportFrom, reportTo, reportPeriod, reportRequested]);
-  const startingDrawer = useFetch(() => reportRequested
-    ? api(`/api/cash-drawer?date=${reportFrom}`)
-    : Promise.resolve(null), [reportFrom, reportRequested]);
-  const endingDrawer = useFetch(() => reportRequested
-    ? api(`/api/cash-drawer?date=${reportTo}`)
-    : Promise.resolve(null), [reportTo, reportRequested]);
   const x = d.data?.data;
   const trendRows = buildSalesTrend(trend.data?.data ?? [], trendFrom, 365);
   const productData = productSales.data?.data;
@@ -279,22 +251,6 @@ export default function Dashboard() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div><div className="mb-1 text-xs font-bold tracking-widest text-base-content/50">OVERVIEW</div><h1 className="mb-0 text-2xl font-bold">Your store at a glance</h1></div>
         <div className="flex flex-wrap gap-2">
-          <label className="sr-only" htmlFor="dashboard-report-period">Report period</label>
-          <select id="dashboard-report-period" className="select select-bordered select-sm w-auto" value={reportFilter}
-            onChange={(event) => setReportFilter(event.target.value)}>
-            <option value="today">Today</option><option value="week">This week</option><option value="month">This month</option><option value="custom">Custom date</option>
-          </select>
-          {reportFilter === 'custom' && <>
-            <label className="sr-only" htmlFor="dashboard-report-from">Report start date</label>
-            <input id="dashboard-report-from" type="date" className="input input-bordered input-sm" value={customFrom} max={today}
-              onChange={(event) => setCustomFrom(event.target.value)} />
-            <label className="sr-only" htmlFor="dashboard-report-to">Report end date</label>
-            <input id="dashboard-report-to" type="date" className="input input-bordered input-sm" value={customTo} max={today}
-              onChange={(event) => setCustomTo(event.target.value)} />
-          </>}
-          <button className="btn btn-primary btn-sm" onClick={() => setReportRequested(true)} disabled={Boolean(reportRangeError)}>
-            Generate Report · Gumawa ng Ulat
-          </button>
           <button className="btn btn-outline btn-sm" onClick={() => { d.reload(); trend.reload(); productSales.reload(); }}
             disabled={d.loading || trend.loading || productSales.loading}><RefreshCw className="size-4" aria-hidden="true" />Refresh</button>
         </div>
@@ -303,7 +259,6 @@ export default function Dashboard() {
       {!x && d.loading && <Loading variant="dashboard" />}
       {x && (
         <>
-          <CashDrawer />
           <div className="mb-4 grid grid-cols-12 gap-3">
             <Card label="Total products" value={x.active_products} icon={<Package className="size-4" aria-hidden="true" />} tone="success" />
             <Card label="Low stock warning" value={x.low_stock_count} icon={<TriangleAlert className="size-4" aria-hidden="true" />} tone="warning" />
@@ -356,10 +311,6 @@ export default function Dashboard() {
           </div>
         </>
       )}
-      {reportRequested && <SalesReportModal onClose={() => setReportRequested(false)} from={reportFrom} to={reportTo}
-        profile={profile} report={report.data} startingDrawer={startingDrawer.data} endingDrawer={endingDrawer.data}
-        loading={report.loading || startingDrawer.loading || endingDrawer.loading}
-        error={report.error ?? startingDrawer.error ?? endingDrawer.error} isOwner />}
     </>
   );
 }

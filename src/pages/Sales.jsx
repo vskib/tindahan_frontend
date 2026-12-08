@@ -8,6 +8,7 @@ import { parsePesos, pesos } from '../lib/money.js';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import Receipt from '../components/Receipt.jsx';
+import CashDrawer from '../components/CashDrawer.jsx';
 import { Empty, ErrorAlert, Loading } from '../components/Ui.jsx';
 import SalesReportModal from '../components/SalesReportModal.jsx';
 
@@ -224,6 +225,7 @@ export default function Sales() {
   return (
     <>
       <h1 className="mb-4 text-2xl font-bold">Sales history</h1>
+      <CashDrawer />
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div className="flex flex-col"><label className="mb-1 text-sm font-medium" htmlFor="from">From</label><input id="from" type="date" className="input input-bordered" value={from} max={today} onChange={(e) => setRange(e.target.value, to)} /></div>
         <div className="flex flex-col"><label className="mb-1 text-sm font-medium" htmlFor="to">To</label><input id="to" type="date" className="input input-bordered" value={to} max={today} onChange={(e) => setRange(from, e.target.value)} /></div>

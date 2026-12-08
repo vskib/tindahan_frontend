@@ -7,7 +7,6 @@ import { useDebounced, useFetch } from '../lib/hooks.js';
 import { addCustomItem, addProduct, setQty, removeLine, cartTotal, cartCount, toCheckoutItems } from '../lib/cart.js';
 import { pesos, parsePesos, centavosToInput } from '../lib/money.js';
 import { productImageUrl } from '../lib/productImages.js';
-import CashDrawer from '../components/CashDrawer.jsx';
 import Receipt from '../components/Receipt.jsx';
 import Modal from '../components/Modal.jsx';
 import { ErrorAlert, Loading, Empty, Spin } from '../components/Ui.jsx';
@@ -44,7 +43,7 @@ function readPendingAttempt(storageKey) {
 }
 
 export default function POS() {
-  const { profile, isOwner } = useAuth();
+  const { profile } = useAuth();
   const storageKey = profile?.id ? `che-tindahan:pending-checkout:${profile.id}` : null;
   const [restoredAttempt] = useState(() => readPendingAttempt(storageKey));
   const [search, setSearch] = useState('');
@@ -297,7 +296,6 @@ export default function POS() {
       <div><h1>Sell</h1><p>Find products, build an order, and complete the sale.</p></div>
       <span className="pos-live">Ready to sell</span>
     </div>
-    {!isOwner && <CashDrawer />}
     <div className="pos-workspace grid grid-cols-12">
       <section className="pos-product-panel col-span-12 lg:col-span-8" aria-label="Product catalog">
         <div className="mb-3 flex w-full flex-col gap-2 sm:flex-row sm:items-stretch">
