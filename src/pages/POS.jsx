@@ -303,7 +303,6 @@ export default function POS() {
             <input ref={searchRef} className="input input-bordered input-lg h-12 min-h-12 w-full" placeholder="Maghanap ayon sa pangalan, SKU, o barcode…"
               aria-label="Maghanap ng produkto ayon sa pangalan o barcode" autoFocus value={search} disabled={locked}
               onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} />
-            <span className="pos-search-hint">Maghanap ng produkto</span>
           </div>
           <div className="flex shrink-0 gap-2">
             <button className="btn btn-outline btn-primary h-12 min-h-12 flex-1 sm:flex-none" type="button" disabled={locked} onClick={() => { setCustomOpen(true); setMessage(null); }}>
@@ -338,18 +337,20 @@ export default function POS() {
               <div className="relative col-span-6 md:col-span-6 2xl:col-span-4" key={p.id}>
                 <button className="pos-product-card w-full text-left focus-visible:outline" disabled={locked || outOfStock} onClick={() => add(p)}>
                   <span className="pos-product-media">
-                    {p.image_path ? <img className="pos-product-image object-contain" src={productImageUrl(p.image_path)} alt="" /> : <Package className="pos-product-placeholder" aria-hidden="true" />}
+                    {p.image_path ? <img className="pos-product-image max-h-full max-w-full h-auto w-auto object-contain" src={productImageUrl(p.image_path)} alt="" /> : <Package className="pos-product-placeholder" aria-hidden="true" />}
                   </span>
                   <span className="pos-product-details">
                     <span className="pos-product-name" title={p.name}>{p.name}</span>
                     <span className="pos-product-sku">{p.category || (p.barcode ? `SKU ${p.barcode}` : 'Walang kategorya o SKU')}</span>
-                    <span className="pos-product-price">{pesos(p.price_centavos)}{p.sale_mode === 'bundle' ? ` / bundle na ${p.pack_size} piraso` : ''}</span>
-                  </span>
-                  <span className={`pos-product-stock badge ${outOfStock ? 'inventory-status-out' : lowStock ? 'inventory-status-low' : 'inventory-status-in'}`}>
-                    {outOfStock ? 'Ubos na' : p.sale_mode === 'bundle' ? `${available} bundle ang stock` : lowStock ? `${available} na lang` : `${available} ang stock`}
+                    <span className="pos-product-footer">
+                      <span className="pos-product-price">{pesos(p.price_centavos)}{p.sale_mode === 'bundle' ? ` / bundle na ${p.pack_size} piraso` : ''}</span>
+                      <span className={`pos-product-stock badge ${outOfStock ? 'inventory-status-out' : lowStock ? 'inventory-status-low' : 'inventory-status-in'}`}>
+                        {outOfStock ? 'Ubos na' : p.sale_mode === 'bundle' ? `${available} bundle ang stock` : lowStock ? `${available} na lang` : `${available} ang stock`}
+                      </span>
+                    </span>
                   </span>
                 </button>
-                <button type="button" className="absolute right-2 top-2 grid size-9 place-items-center rounded-full border border-base-300 bg-white/95 text-amber-600 shadow-sm"
+                <button type="button" className="absolute right-3.5 top-3.5 z-10 grid size-9 place-items-center rounded-full border border-base-300 bg-white/95 text-amber-600 shadow-sm"
                   aria-label={favorites.includes(p.id) ? `Remove ${p.name} from favorites` : `Add ${p.name} to favorites`}
                   aria-pressed={favorites.includes(p.id)} disabled={locked} onClick={() => toggleFavorite(p.id)}>
                   <Star className={`size-4 ${favorites.includes(p.id) ? 'fill-amber-400' : ''}`} aria-hidden="true" />

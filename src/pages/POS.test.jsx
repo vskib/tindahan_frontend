@@ -20,6 +20,7 @@ describe('POS product cards', () => {
     const product = {
       id: 'product-1',
       name: 'Mahabang Pangalan ng Produktong Dapat Buong Makita',
+      image_path: 'products/product-1.jpg',
       barcode: '123456789',
       category: 'Meryenda',
       price_centavos: 4000,
@@ -40,5 +41,14 @@ describe('POS product cards', () => {
     expect(card).toHaveTextContent('₱40.00');
     expect(card).toHaveTextContent('3 ang stock');
     expect(card).not.toHaveTextContent('SKU 123456789');
+    expect(card.querySelector('.pos-product-media .pos-product-image')).toHaveClass(
+      'max-h-full',
+      'max-w-full',
+      'h-auto',
+      'w-auto',
+      'object-contain',
+    );
+    expect(screen.getByRole('button', { name: /Add .* to favorites/ })).toHaveClass('absolute', 'right-3.5', 'top-3.5', 'z-10');
+    expect(screen.queryByText('Maghanap ng produkto', { exact: true })).not.toBeInTheDocument();
   });
 });
