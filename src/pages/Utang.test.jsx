@@ -7,7 +7,7 @@ vi.mock('../lib/api.js', () => ({ api: apiMock }));
 
 import Utang from './Utang.jsx';
 
-describe('Utang / Lista', () => {
+describe('Customer credit (Utang)', () => {
   beforeEach(() => {
     apiMock.mockReset();
     apiMock.mockImplementation((path) => {
@@ -35,11 +35,11 @@ describe('Utang / Lista', () => {
     render(<Utang />);
     expect(await screen.findByText('Aling Nena')).toBeInTheDocument();
     expect(await screen.findByText(/Sardinas/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Magtala ng hulog' }));
-    await user.clear(screen.getByLabelText('Halaga ng hulog (₱)'));
-    await user.type(screen.getByLabelText('Halaga ng hulog (₱)'), '20');
-    await user.selectOptions(screen.getByLabelText('Natanggap sa pamamagitan ng'), 'ewallet');
-    await user.click(screen.getByRole('button', { name: 'I-save ang bayad' }));
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    await user.clear(screen.getByLabelText('Payment amount (₱)'));
+    await user.type(screen.getByLabelText('Payment amount (₱)'), '20');
+    await user.selectOptions(screen.getByLabelText('Received via'), 'ewallet');
+    await user.click(screen.getByRole('button', { name: 'Save payment' }));
     await waitFor(() => expect(apiMock).toHaveBeenCalledWith(
       '/api/customers/customer-1/payments',
       expect.objectContaining({ method: 'POST', body: expect.objectContaining({

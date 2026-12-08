@@ -26,16 +26,16 @@ const QuickLink = ({ to, icon, title, detail, primary = false }) => (
   </Link>
 );
 
-const dateLabel = (day, options) => new Intl.DateTimeFormat('fil-PH', { timeZone: 'UTC', ...options })
+const dateLabel = (day, options) => new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', ...options })
   .format(new Date(`${day}T12:00:00Z`));
-const PERIOD_LABELS = { daily: 'Araw-araw', weekly: 'Lingguhan', monthly: 'Buwanan' };
+const PERIOD_LABELS = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
 
 function ChartEmpty({ detail }) {
   return <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
     <span className="grid size-11 place-items-center rounded-full bg-primary/10 text-primary"><ShoppingCart className="size-5" aria-hidden="true" /></span>
-    <strong className="text-sm">Dito magsisimula ang susunod mong benta</strong>
+    <strong className="text-sm">Your next sale starts here</strong>
     <span className="text-sm text-base-content/60">{detail}</span>
-    <Link className="btn btn-sm btn-primary mt-1" to="/pos">Magsimula ng benta <ArrowRight className="size-4" aria-hidden="true" /></Link>
+    <Link className="btn btn-sm btn-primary mt-1" to="/pos">Start selling <ArrowRight className="size-4" aria-hidden="true" /></Link>
   </div>;
 }
 
@@ -48,15 +48,15 @@ function DailySalesOverview({ rows, summary, loading, error, onRetry }) {
   return (
     <div className="card h-full border border-base-300 bg-base-100 shadow-sm">
       <div className="flex items-center justify-between border-b border-base-300 px-4 py-3">
-        <div><strong>Buod ng benta bawat araw</strong><div className="text-xs text-base-content/60">Kabuuang benta · nakaraang 7 araw</div></div>
+        <div><strong>Daily sales summary</strong><div className="text-xs text-base-content/60">Total sales · previous 7 days</div></div>
         <span className="badge badge-primary">₱</span>
       </div>
       {loading ? <Loading variant="detail" /> : error ? <div className="p-4"><ErrorAlert error={error} onRetry={onRetry} /></div>
-        : rows.every((row) => row.total_centavos === 0) ? <ChartEmpty detail="Walang benta sa nakaraang 7 araw." />
+        : rows.every((row) => row.total_centavos === 0) ? <ChartEmpty detail="No sales in the previous 7 days." />
           : <div className="p-3 sm:p-4">
             <div className="flex justify-between text-xs text-base-content/60"><span>{pesos(max)}</span><span>{pesos(0)}</span></div>
-            <svg className="h-52 w-full" viewBox="0 0 720 220" role="img" aria-label="Bar chart ng kabuuang benta bawat araw sa nakaraang pitong araw">
-              <title>Kabuuang benta bawat araw sa nakaraang pitong araw</title>
+            <svg className="h-52 w-full" viewBox="0 0 720 220" role="img" aria-label="Daily total sales for the previous seven days">
+              <title>Daily total sales for the previous seven days</title>
               {[top, (top + bottom) / 2, bottom].map((y) => <line key={y} x1={left} x2={right} y1={y} y2={y} stroke="currentColor" opacity=".12" />)}
               {rows.map((row, index) => {
                 const height = max ? (row.total_centavos / max) * (bottom - top) : 0;
@@ -74,9 +74,9 @@ function DailySalesOverview({ rows, summary, loading, error, onRetry }) {
             <div className="sr-only">{rows.map((row) => <span key={row.day}>{row.day}: {pesos(row.total_centavos)}. </span>)}</div>
           </div>}
       {!loading && !error && summary && <div className="grid grid-cols-2 gap-3 border-t border-base-300 px-4 py-3 text-sm sm:grid-cols-5">
-        <div><span className="block text-xs text-base-content/60">Kabuuang benta ngayong araw</span><strong className="tabular-nums">{pesos(summary.today_total_centavos)}</strong></div>
-        <div><span className="block text-xs text-base-content/60">Tinatayang tubo</span><strong className="tabular-nums">{summary.today_estimated_gross_profit_centavos == null ? '—' : pesos(summary.today_estimated_gross_profit_centavos)}</strong></div>
-        <div><span className="block text-xs text-base-content/60">Cash kasama ang hulog</span><strong className="tabular-nums">{pesos(summary.today_payment_totals?.cash ?? 0)}</strong></div>
+        <div><span className="block text-xs text-base-content/60">Total sales today</span><strong className="tabular-nums">{pesos(summary.today_total_centavos)}</strong></div>
+        <div><span className="block text-xs text-base-content/60">Estimated profit</span><strong className="tabular-nums">{summary.today_estimated_gross_profit_centavos == null ? '—' : pesos(summary.today_estimated_gross_profit_centavos)}</strong></div>
+        <div><span className="block text-xs text-base-content/60">Cash, including payments</span><strong className="tabular-nums">{pesos(summary.today_payment_totals?.cash ?? 0)}</strong></div>
         <div><span className="block text-xs text-base-content/60">GCash / e-wallet</span><strong className="tabular-nums">{pesos(summary.today_payment_totals?.ewallet ?? 0)}</strong></div>
         <div><span className="block text-xs text-base-content/60">Utang</span><strong className="tabular-nums">{pesos(summary.today_payment_totals?.utang ?? 0)}</strong></div>
       </div>}
@@ -97,7 +97,7 @@ function SalesTrend({ rows, today, loading, error, onRetry }) {
   }));
   const line = points.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${point.y}`).join(' ');
   const area = `${line} L ${right} ${bottom} L ${left} ${bottom} Z`;
-  const periodDetail = period === 'daily' ? 'nakaraang 30 araw' : period === 'weekly' ? 'nakaraang 12 linggo' : 'nakaraang 12 buwan';
+  const periodDetail = period === 'daily' ? 'previous 30 days' : period === 'weekly' ? 'previous 12 weeks' : 'previous 12 months';
   const formatLabel = (day, index) => {
     if (period === 'daily' && index % 5 !== 0 && index !== series.length - 1) return '';
     return dateLabel(day, period === 'monthly' ? { month: 'short' } : { month: 'short', day: 'numeric' });
@@ -106,8 +106,8 @@ function SalesTrend({ rows, today, loading, error, onRetry }) {
   return (
     <div className="card border border-base-300 bg-base-100 shadow-sm">
       <div className="flex flex-col gap-3 border-b border-base-300 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div><strong>Takbo ng benta</strong><div className="text-xs text-base-content/60">Kita sa benta · {periodDetail}</div></div>
-        <div className="join" role="group" aria-label="Agwat ng takbo ng benta">
+        <div><strong>Sales trend</strong><div className="text-xs text-base-content/60">Sales revenue · {periodDetail}</div></div>
+        <div className="join" role="group" aria-label="Sales trend period">
           {['daily', 'weekly', 'monthly'].map((value) => (
             <button type="button" key={value} className={`btn btn-xs join-item ${period === value ? 'btn-primary' : 'btn-ghost'}`}
               aria-pressed={period === value} onClick={() => setPeriod(value)}>{PERIOD_LABELS[value]}</button>
@@ -115,11 +115,11 @@ function SalesTrend({ rows, today, loading, error, onRetry }) {
         </div>
       </div>
       {loading ? <Loading variant="detail" /> : error ? <div className="p-4"><ErrorAlert error={error} onRetry={onRetry} /></div>
-        : series.every((row) => row.total_centavos === 0) ? <ChartEmpty detail="Wala pang benta sa panahong ito." />
+        : series.every((row) => row.total_centavos === 0) ? <ChartEmpty detail="No sales in this period." />
           : <div className="p-3 sm:p-4">
             <div className="flex justify-between text-xs text-base-content/60"><span>{pesos(max)}</span><span>{pesos(0)}</span></div>
-            <svg className="h-52 w-full" viewBox="0 0 720 205" role="img" aria-label={`Tsart ng takbo ng benta ${PERIOD_LABELS[period].toLowerCase()}, ${periodDetail}`}>
-              <title>Kabuuang benta {PERIOD_LABELS[period].toLowerCase()} · {periodDetail}</title>
+            <svg className="h-52 w-full" viewBox="0 0 720 205" role="img" aria-label={`${PERIOD_LABELS[period]} sales trend, ${periodDetail}`}>
+              <title>Total sales {PERIOD_LABELS[period].toLowerCase()} · {periodDetail}</title>
               {[top, (top + bottom) / 2, bottom].map((y) => <line key={y} x1={left} x2={right} y1={y} y2={y} stroke="currentColor" opacity=".12" />)}
               <path d={area} fill="currentColor" className="text-primary" opacity=".1" />
               <path d={line} fill="none" stroke="currentColor" className="text-primary" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
@@ -174,17 +174,17 @@ function DoughnutChart({ segments, centerValue, centerLabel, valueLabel, descrip
 
 function InventoryStatus({ data }) {
   const segments = [
-    { label: 'May stock', value: data.available_count, color: '#142b4a' },
-    { label: 'Kaunti na ang stock', value: data.low_stock_count, color: '#f28c28' },
-    { label: 'Ubos na ang stock', value: data.out_of_stock_count, color: '#c54247' },
+    { label: 'In stock', value: data.available_count, color: '#142b4a' },
+    { label: 'Low stock', value: data.low_stock_count, color: '#f28c28' },
+    { label: 'Out of stock', value: data.out_of_stock_count, color: '#c54247' },
   ];
   const total = segments.reduce((sum, segment) => sum + segment.value, 0);
 
   return (
     <div className="card h-full border border-base-300 bg-base-100 shadow-sm">
-      <div className="border-b border-base-300 px-4 py-3"><strong>Kalagayan ng stock</strong><div className="text-xs text-base-content/60">Mga aktibong produkto</div></div>
-      <DoughnutChart segments={segments} centerValue={total} centerLabel="produkto" valueLabel={(value) => value}
-        description="Kalagayan ng stock" />
+      <div className="border-b border-base-300 px-4 py-3"><strong>Inventory status</strong><div className="text-xs text-base-content/60">Active products</div></div>
+      <DoughnutChart segments={segments} centerValue={total} centerLabel="products" valueLabel={(value) => value}
+        description="Inventory status" />
     </div>
   );
 }
@@ -194,9 +194,9 @@ function BestSellingProducts({ data, loading, error, onRetry }) {
   const max = Math.max(...products.map((product) => product.qty_sold), 0);
   return (
     <div className="card h-full border border-base-300 bg-base-100 shadow-sm">
-      <div className="border-b border-base-300 px-4 py-3"><strong>Mga pinakamabentang produkto</strong><div className="text-xs text-base-content/60">Nangungunang 10 ayon sa dami ng nabenta · nakaraang 30 araw</div></div>
+      <div className="border-b border-base-300 px-4 py-3"><strong>Best-selling products</strong><div className="text-xs text-base-content/60">Top 10 by quantity sold · previous 30 days</div></div>
       {loading ? <Loading variant="detail" /> : error ? <div className="p-4"><ErrorAlert error={error} onRetry={onRetry} /></div>
-        : products.length === 0 ? <Empty>Walang naibentang produkto sa nakaraang 30 araw.</Empty>
+        : products.length === 0 ? <Empty>No products sold in the previous 30 days.</Empty>
           : <ol className="grid gap-3 p-4">
             {products.map((product, index) => (
               <li key={product.product_id ?? product.product_name} className="flex items-center gap-3">
@@ -207,7 +207,7 @@ function BestSellingProducts({ data, loading, error, onRetry }) {
                     <span className="h-2 flex-1 overflow-hidden rounded-full bg-base-200">
                       <span className="block h-full rounded-full bg-secondary" style={{ width: `${(product.qty_sold / max) * 100}%` }} />
                     </span>
-                    <strong className="w-16 shrink-0 text-right text-xs">{product.qty_sold} nabenta</strong>
+                    <strong className="w-16 shrink-0 text-right text-xs">{product.qty_sold} sold</strong>
                   </span>
                 </span>
               </li>
@@ -228,11 +228,11 @@ function SalesByCategory({ data, loading, error, onRetry }) {
 
   return (
     <div className="card h-full border border-base-300 bg-base-100 shadow-sm">
-      <div className="border-b border-base-300 px-4 py-3"><strong>Benta ayon sa kategorya</strong><div className="text-xs text-base-content/60">Kita · nakaraang 30 araw · kasalukuyang mga kategorya</div></div>
+      <div className="border-b border-base-300 px-4 py-3"><strong>Sales by category</strong><div className="text-xs text-base-content/60">Revenue · previous 30 days · current categories</div></div>
       {loading ? <Loading variant="detail" /> : error ? <div className="p-4"><ErrorAlert error={error} onRetry={onRetry} /></div>
-        : segments.length === 0 ? <Empty>Walang benta sa mga kategorya sa nakaraang 30 araw.</Empty>
-          : <DoughnutChart segments={segments} centerValue={segments.length} centerLabel="kategorya"
-            valueLabel={(value) => pesos(value)} description={`Benta ayon sa kategorya na may kabuuang ${pesos(total)}`} />}
+        : segments.length === 0 ? <Empty>No sales by category in the previous 30 days.</Empty>
+          : <DoughnutChart segments={segments} centerValue={segments.length} centerLabel="categories"
+            valueLabel={(value) => pesos(value)} description={`Sales by category totaling ${pesos(total)}`} />}
     </div>
   );
 }
@@ -249,27 +249,27 @@ export default function Dashboard() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div><div className="mb-1 text-xs font-bold tracking-widest text-base-content/50">BUOD</div><h1 className="mb-0 text-2xl font-bold">Kumusta ang tindahan mo</h1></div>
+        <div><div className="mb-1 text-xs font-bold tracking-widest text-base-content/50">OVERVIEW</div><h1 className="mb-0 text-2xl font-bold">Your store at a glance</h1></div>
         <button className="btn btn-outline btn-sm" onClick={() => { d.reload(); trend.reload(); productSales.reload(); }}
-          disabled={d.loading || trend.loading || productSales.loading}><RefreshCw className="size-4" aria-hidden="true" />I-refresh</button>
+          disabled={d.loading || trend.loading || productSales.loading}><RefreshCw className="size-4" aria-hidden="true" />Refresh</button>
       </div>
       <ErrorAlert error={d.error} onRetry={d.reload} />
       {!x && d.loading && <Loading variant="dashboard" />}
       {x && (
         <>
           <div className="mb-4 grid grid-cols-12 gap-3">
-            <Card label="Kabuuang produkto" value={x.active_products} icon={<Package className="size-4" aria-hidden="true" />} tone="success" />
-            <Card label="Babala: kaunti na ang stock" value={x.low_stock_count} icon={<TriangleAlert className="size-4" aria-hidden="true" />} tone="warning" />
-            <Card label="Mga ubos na produkto" value={x.inventory_status.out_of_stock_count} icon={<Boxes className="size-4" aria-hidden="true" />} tone="out" />
-            <Card label="Benta ngayong araw" value={pesos(x.today_total_centavos)} icon={<WalletCards className="size-4" aria-hidden="true" />} tone="success"
-              detail={<><span className="block">Tubo: {x.today_estimated_gross_profit_centavos == null ? 'Ilagay ang puhunan para matantiya' : pesos(x.today_estimated_gross_profit_centavos)}</span>
-                <span className="block">Cash kasama ang hulog {pesos(x.today_payment_totals?.cash ?? 0)} · E-wallet {pesos(x.today_payment_totals?.ewallet ?? 0)} · Utang {pesos(x.today_payment_totals?.utang ?? 0)}</span></>} />
+            <Card label="Total products" value={x.active_products} icon={<Package className="size-4" aria-hidden="true" />} tone="success" />
+            <Card label="Low stock warning" value={x.low_stock_count} icon={<TriangleAlert className="size-4" aria-hidden="true" />} tone="warning" />
+            <Card label="Out-of-stock products" value={x.inventory_status.out_of_stock_count} icon={<Boxes className="size-4" aria-hidden="true" />} tone="out" />
+            <Card label="Sales today" value={pesos(x.today_total_centavos)} icon={<WalletCards className="size-4" aria-hidden="true" />} tone="success"
+              detail={<><span className="block">Profit: {x.today_estimated_gross_profit_centavos == null ? 'Add costs to estimate' : pesos(x.today_estimated_gross_profit_centavos)}</span>
+                <span className="block">Cash {pesos(x.today_payment_totals?.cash ?? 0)} · E-wallet {pesos(x.today_payment_totals?.ewallet ?? 0)} · Utang {pesos(x.today_payment_totals?.utang ?? 0)}</span></>} />
           </div>
           <div className="mb-4 flex flex-wrap gap-3">
-            <QuickLink to="/pos" icon={<ShoppingCart className="size-5" aria-hidden="true" />} title="Bagong benta" detail="Buksan ang bentahan" primary />
-            <QuickLink to="/utang" icon={<WalletCards className="size-5" aria-hidden="true" />} title="Utang / Lista" detail="Utang ng mga suki" />
-            <QuickLink to="/products" icon={<Package className="size-5" aria-hidden="true" />} title="Mga produkto" detail="Tingnan ang talaan" />
-            <QuickLink to="/inventory" icon={<Boxes className="size-5" aria-hidden="true" />} title="Imbentaryo" detail="Pamahalaan ang stock" />
+            <QuickLink to="/pos" icon={<ShoppingCart className="size-5" aria-hidden="true" />} title="New sale" detail="Open checkout" primary />
+            <QuickLink to="/utang" icon={<WalletCards className="size-5" aria-hidden="true" />} title="Credit (Utang)" detail="Customer balances" />
+            <QuickLink to="/products" icon={<Package className="size-5" aria-hidden="true" />} title="Products" detail="View product list" />
+            <QuickLink to="/inventory" icon={<Boxes className="size-5" aria-hidden="true" />} title="Inventory" detail="Manage stock" />
           </div>
           <div className="mb-3 grid grid-cols-12 gap-3">
             <div className="col-span-12 xl:col-span-7">
@@ -291,17 +291,17 @@ export default function Dashboard() {
           <div className="grid grid-cols-12 gap-3">
             <div className="col-span-12 lg:col-span-5">
               <div className="card h-full border border-base-300 bg-base-100 shadow-sm">
-                <div className="flex items-center justify-between border-b border-base-300 px-4 py-3"><strong>Mga stock na dapat bantayan</strong><Link className="link link-primary flex items-center gap-1 text-sm" to="/inventory">Tingnan ang imbentaryo <ArrowRight className="size-4" aria-hidden="true" /></Link></div>
-                {x.low_stock.length === 0 ? <Empty>Sapat pa ang stock ng lahat. ✔</Empty> : (
+                <div className="flex items-center justify-between border-b border-base-300 px-4 py-3"><strong>Stock to watch</strong><Link className="link link-primary flex items-center gap-1 text-sm" to="/inventory">View inventory <ArrowRight className="size-4" aria-hidden="true" /></Link></div>
+                {x.low_stock.length === 0 ? <Empty>All products are sufficiently stocked. ✔</Empty> : (
                   <table className="table table-xs"><tbody>{x.low_stock.map((p) => (
-                    <tr key={p.id}><td>{p.name}</td><td className="money"><span className={`badge ${p.stock_qty === 0 ? 'badge-error' : 'badge-warning'}`}>{p.stock_qty === 0 ? 'Ubos na' : `${p.stock_qty} na lang`}</span></td></tr>))}</tbody></table>)}
-                {x.low_stock_count > x.low_stock.length && <div className="border-t border-base-300 px-4 py-3 text-sm text-base-content/60">Ipinapakita ang {x.low_stock.length} sa {x.low_stock_count}.</div>}
+                    <tr key={p.id}><td>{p.name}</td><td className="money"><span className={`badge ${p.stock_qty === 0 ? 'badge-error' : 'badge-warning'}`}>{p.stock_qty === 0 ? 'Out of stock' : `${p.stock_qty} left`}</span></td></tr>))}</tbody></table>)}
+                {x.low_stock_count > x.low_stock.length && <div className="border-t border-base-300 px-4 py-3 text-sm text-base-content/60">Showing {x.low_stock.length} of {x.low_stock_count}.</div>}
               </div>
             </div>
             <div className="col-span-12 lg:col-span-7">
               <div className="card h-full border border-base-300 bg-base-100 shadow-sm">
-                <div className="flex items-center justify-between border-b border-base-300 px-4 py-3"><strong>Mga bagong benta</strong><Link className="link link-primary flex items-center gap-1 text-sm" to="/sales">Lahat ng benta <ArrowRight className="size-4" aria-hidden="true" /></Link></div>
-                {x.recent_sales.length === 0 ? <Empty>Wala pang benta.</Empty> : (
+                <div className="flex items-center justify-between border-b border-base-300 px-4 py-3"><strong>Recent sales</strong><Link className="link link-primary flex items-center gap-1 text-sm" to="/sales">All sales <ArrowRight className="size-4" aria-hidden="true" /></Link></div>
+                {x.recent_sales.length === 0 ? <Empty>No sales yet.</Empty> : (
                   <div className="overflow-x-auto"><table className="table table-xs"><tbody>{x.recent_sales.map((s) => (
                     <tr key={s.id}><td className="whitespace-nowrap">{s.txn_no}</td><td className="whitespace-nowrap">{formatDateTime(s.created_at)}</td><td>{s.cashier?.full_name}</td><td className="money font-semibold">{pesos(s.total_centavos)}</td></tr>))}</tbody></table></div>)}
               </div>

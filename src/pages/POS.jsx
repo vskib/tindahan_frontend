@@ -81,7 +81,7 @@ export default function POS() {
   const [phase, setPhase] = useState(restoredAttempt ? 'unknown' : 'idle');
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState(restoredAttempt
-    ? { kind: 'warning', text: 'Naibalik ang hindi pa tapos na checkout. Tingnan muna kung na-save ito bago magsimula ng bagong benta.' }
+    ? { kind: 'warning', text: 'An unfinished checkout was restored. Check whether it was saved before starting a new sale.' }
     : null);
   const [receipt, setReceipt] = useState(null);
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -113,15 +113,15 @@ export default function POS() {
     const available = Math.floor(p.stock_qty / unitsPerSale);
     if (available < 1) {
       setMessage({ kind: 'warning', text: p.sale_mode === 'bundle'
-        ? `Kulang ang stock ng ${p.name} para sa isang bundle na may ${unitsPerSale} piraso.`
-        : `Ubos na ang stock ng ${p.name}.` });
+        ? `Not enough ${p.name} in stock for one bundle of ${unitsPerSale} units.`
+        : `${p.name} is out of stock.` });
       return;
     }
     const line = cart.find((l) => l.product_id === p.id);
     if (line && line.qty >= available) {
       setMessage({ kind: 'warning', text: p.sale_mode === 'bundle'
-        ? `${available} bundle na lang ang natitirang stock ng ${p.name}.`
-        : `${available} na lang ang natitirang stock ng ${p.name}.` });
+        ? `Only ${available} bundles of ${p.name} remain in stock.`
+        : `Only ${available} ${p.name} remain in stock.` });
       return;
     }
     setMessage(null);
@@ -130,8 +130,8 @@ export default function POS() {
   const changeQty = (l, qty) => {
     if (locked || !Number.isInteger(qty)) return;
     if (qty > l.stock) setMessage({ kind: 'warning', text: l.sale_mode === 'bundle'
-      ? `${l.stock} bundle na lang ang natitirang stock ng ${l.name}.`
-      : `${l.stock} na lang ang natitirang stock ng ${l.name}.` });
+      ? `Only ${l.stock} bundles of ${l.name} remain in stock.`
+      : `Only ${l.stock} ${l.name} remain in stock.` });
     setCart((c) => setQty(c, l.product_id, qty));
   };
   const toggleFavorite = (productId) => {
@@ -151,7 +151,7 @@ export default function POS() {
     event.preventDefault();
     const amount = parsePesos(customAmount);
     if (!customName.trim() || amount === null || amount < 1) {
-      setMessage({ kind: 'warning', text: 'Ilagay ang pangalan ng item at tamang halaga.' });
+      setMessage({ kind: 'warning', text: 'Enter an item name and a valid price.' });
       return;
     }
     setCart((current) => addCustomItem(current, customName.trim(), amount));
@@ -161,7 +161,7 @@ export default function POS() {
     event.preventDefault();
     const creditLimit = newCustomerLimit.trim() ? parsePesos(newCustomerLimit) : null;
     if (!newCustomerName.trim() || (newCustomerLimit.trim() && (creditLimit === null || creditLimit < 0))) {
-      setNewCustomerError('Ilagay ang pangalan ng suki at tamang opsyonal na limitasyon ng utang.');
+      setNewCustomerError('Enter the customer name and a valid optional Utang limit.');
       return;
     }
     setNewCustomerBusy(true); setNewCustomerError(null);
@@ -197,7 +197,7 @@ export default function POS() {
         if (err.status !== 404) throw err;
       }
       if (barcodeProduct) {
-        if (barcodeProduct.stock_qty < 1) setMessage({ kind: 'warning', text: `Ubos na ang stock ng ${barcodeProduct.name}.` });
+        if (barcodeProduct.stock_qty < 1) setMessage({ kind: 'warning', text: `${barcodeProduct.name} is out of stock.` });
         else { add(barcodeProduct); setSearch(''); }
         return;
       }
@@ -205,20 +205,20 @@ export default function POS() {
       const { data } = await api(`/api/products?pageSize=5&search=${encodeURIComponent(term)}`);
       const exact = data.find((p) => p.barcode && p.barcode.toLowerCase() === term.toLowerCase());
       const pick = exact ?? (data.length === 1 ? data[0] : null);
-      if (pick?.stock_qty < 1) setMessage({ kind: 'warning', text: `Ubos na ang stock ng ${pick.name}.` });
+      if (pick?.stock_qty < 1) setMessage({ kind: 'warning', text: `${pick.name} is out of stock.` });
       else if (pick) { add(pick); setSearch(''); }
-      else setMessage({ kind: 'warning', text: data.length ? 'Maraming produktong tumutugma. Piliin ang gusto mo.' : 'Walang nakitang produkto.' });
+      else setMessage({ kind: 'warning', text: data.length ? 'Multiple products match. Choose one from the list.' : 'No products found.' });
     } catch (err) { setMessage({ kind: 'danger', text: err.message }); }
   };
   const onBarcodeScan = async (barcode) => {
     setScannerOpen(false);
     try {
       const { data: product } = await api(`/api/products/by-barcode?barcode=${encodeURIComponent(barcode.trim())}`);
-      if (product?.stock_qty < 1) setMessage({ kind: 'warning', text: `Ubos na ang stock ng ${product.name}.` });
+      if (product?.stock_qty < 1) setMessage({ kind: 'warning', text: `${product.name} is out of stock.` });
       else if (product) { add(product); setSearch(''); }
     } catch (err) {
       setMessage(err.status === 404
-        ? { kind: 'warning', text: `Walang aktibong produktong nakita para sa barcode na ${barcode}.` }
+        ? { kind: 'warning', text: `No active product found for barcode ${barcode}.` }
         : { kind: 'danger', text: err.message });
     }
     searchRef.current?.focus();
@@ -266,9 +266,9 @@ export default function POS() {
     try {
       const r = await api(`/api/checkout/${attempt.current.key}`);
       if (r.committed) { saveFastItems(attempt.current.cart); clearAttempt(); setReceipt(r.receipt); setPhase('done'); products.reload(); }
-      else setMessage({ kind: 'warning', text: 'HINDI na-save ang bentang ito. Ligtas na subukan muli ang parehong benta.' });
+      else setMessage({ kind: 'warning', text: 'This sale was NOT saved. It is safe to retry the same sale.' });
     } catch (e) {
-      setMessage({ kind: 'danger', text: `Hindi pa rin makumpirma: ${e.message}` });
+      setMessage({ kind: 'danger', text: `Still unable to confirm: ${e.message}` });
     } finally { setChecking(false); }
   }
 
@@ -292,42 +292,42 @@ export default function POS() {
   return (
     <>
     <div className="pos-heading">
-      <div><h1>Bentahan</h1><p>Maghanap ng produkto, bumuo ng order, at kumpletuhin ang benta.</p></div>
-      <span className="pos-live">Handa nang magbenta</span>
+      <div><h1>Sell</h1><p>Find products, build an order, and complete the sale.</p></div>
+      <span className="pos-live">Ready to sell</span>
     </div>
     <div className="pos-workspace grid grid-cols-12">
-      <section className="pos-product-panel col-span-12 lg:col-span-8" aria-label="Talaan ng mga produkto">
+      <section className="pos-product-panel col-span-12 lg:col-span-8" aria-label="Product catalog">
         <div className="mb-3 flex w-full flex-col gap-2 sm:flex-row sm:items-stretch">
           <div className="pos-search-wrap min-w-0 flex-1">
             <Search className="pos-search-icon" aria-hidden="true" />
-            <input ref={searchRef} className="input input-bordered input-lg h-12 min-h-12 w-full" placeholder="Maghanap ayon sa pangalan, SKU, o barcode…"
-              aria-label="Maghanap ng produkto ayon sa pangalan o barcode" autoFocus value={search} disabled={locked}
+            <input ref={searchRef} className="input input-bordered input-lg h-12 min-h-12 w-full" placeholder="Search by name, SKU, or barcode…"
+              aria-label="Search products by name or barcode" autoFocus value={search} disabled={locked}
               onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} />
           </div>
           <div className="flex shrink-0 gap-2">
             <button className="btn btn-outline btn-primary h-12 min-h-12 flex-1 sm:flex-none" type="button" disabled={locked} onClick={() => { setCustomOpen(true); setMessage(null); }}>
-              Mabilis na dagdag / sariling halaga ₱
+              Quick add / custom ₱
             </button>
             <button className="btn btn-outline btn-primary h-12 min-h-12 flex-1 sm:flex-none" type="button" disabled={locked} onClick={() => setScannerOpen(true)}>
-              <ScanBarcode className="size-4" aria-hidden="true" />I-scan ang barcode
+              <ScanBarcode className="size-4" aria-hidden="true" />Scan barcode
             </button>
           </div>
         </div>
-        <div className="pos-category-list" role="group" aria-label="Mabilis na pagsala ng produkto">
-          {[['all', 'Lahat'], ['favorites', 'Mga paborito'], ['fast', 'Mabenta']].map(([value, label]) => (
+        <div className="pos-category-list" role="group" aria-label="Quick product filters">
+          {[['all', 'All'], ['favorites', 'Favorites'], ['fast', 'Fast sellers']].map(([value, label]) => (
             <button type="button" key={value} className="pos-category-pill" aria-pressed={catalogFilter === value} disabled={locked}
               onClick={() => { setCatalogFilter(value); setCategory(''); setSearch(''); }}>{label}</button>
           ))}
         </div>
-        <div className="pos-category-list" role="group" aria-label="Salain ayon sa kategorya">
-          <button type="button" className="pos-category-pill" aria-pressed={!category} disabled={locked} onClick={() => setCategory('')}>Lahat ng produkto</button>
+        <div className="pos-category-list" role="group" aria-label="Filter by category">
+          <button type="button" className="pos-category-pill" aria-pressed={!category} disabled={locked} onClick={() => setCategory('')}>All products</button>
           {categoryOptions.map((item) => (
             <button type="button" key={item} className="pos-category-pill" aria-pressed={category === item} disabled={locked} onClick={() => setCategory(item)}>{item}</button>
           ))}
         </div>
         <ErrorAlert error={products.error} onRetry={products.reload} />
         {products.loading && !products.data && <Loading variant="grid" />}
-        {products.data && filteredList.length === 0 && <Empty>{catalogFilter === 'favorites' ? 'Wala pang paborito. Pindutin ang bituin sa produkto para idagdag ito rito.' : catalogFilter === 'fast' ? 'Lalabas dito ang mga mabentang produkto pagkatapos mong makabenta.' : 'Walang nakitang produkto.'}</Empty>}
+        {products.data && filteredList.length === 0 && <Empty>{catalogFilter === 'favorites' ? 'No favorites yet. Select a product star to add it here.' : catalogFilter === 'fast' ? 'Best-selling products will appear here after you make sales.' : 'No products found.'}</Empty>}
         <div className="grid grid-cols-12 gap-3">
           {filteredList.map((p) => {
             const outOfStock = p.stock_qty < (p.sale_mode === 'bundle' ? p.pack_size : 1);
@@ -341,11 +341,11 @@ export default function POS() {
                   </span>
                   <span className="pos-product-details">
                     <span className="pos-product-name" title={p.name}>{p.name}</span>
-                    <span className="pos-product-sku">{p.category || (p.barcode ? `SKU ${p.barcode}` : 'Walang kategorya o SKU')}</span>
+                    <span className="pos-product-sku">{p.category || (p.barcode ? `SKU ${p.barcode}` : 'No category or SKU')}</span>
                     <span className="pos-product-footer">
-                      <span className="pos-product-price">{pesos(p.price_centavos)}{p.sale_mode === 'bundle' ? ` / bundle na ${p.pack_size} piraso` : ''}</span>
+                      <span className="pos-product-price">{pesos(p.price_centavos)}{p.sale_mode === 'bundle' ? ` / bundle of ${p.pack_size}` : ''}</span>
                       <span className={`pos-product-stock badge ${outOfStock ? 'inventory-status-out' : lowStock ? 'inventory-status-low' : 'inventory-status-in'}`}>
-                        {outOfStock ? 'Ubos na' : p.sale_mode === 'bundle' ? `${available} bundle ang stock` : lowStock ? `${available} na lang` : `${available} ang stock`}
+                        {outOfStock ? 'Out of stock' : p.sale_mode === 'bundle' ? `${available} bundles in stock` : lowStock ? `${available} left` : `${available} in stock`}
                       </span>
                     </span>
                   </span>
@@ -361,34 +361,34 @@ export default function POS() {
         </div>
       </section>
 
-      <aside className="col-span-12 lg:col-span-4" aria-label="Kasalukuyang order">
+      <aside className="col-span-12 lg:col-span-4" aria-label="Current order">
         <div className="pos-cart-panel card border border-base-300 bg-base-100 shadow-sm">
           <div className="pos-cart-header flex items-center justify-between border-b border-base-300 px-4 py-2">
-            <strong className="text-base">Kasalukuyang order</strong>
-            <span className="badge badge-neutral">{cartCount(cart)} {cartCount(cart) === 1 ? 'item' : 'mga item'}</span>
+            <strong className="text-base">Current order</strong>
+            <span className="badge badge-neutral">{cartCount(cart)} {cartCount(cart) === 1 ? 'item' : 'items'}</span>
           </div>
           <div className="pos-cart-items">
-            {cart.length === 0 ? <Empty>Walang laman ang cart. Pumili ng produkto para idagdag.</Empty> : (
+            {cart.length === 0 ? <Empty>Your cart is empty. Select a product to add it.</Empty> : (
               <table className="table table-xs mb-0">
                 <tbody>
                   {cart.map((l) => (
                     <tr key={l.product_id}>
                       <td className="ps-3"><div>{l.name}</div><div className="text-base-content/60 text-sm">
-                        {l.custom ? 'Sariling halaga'
+                        {l.custom ? 'Custom price'
                           : l.sale_mode === 'bundle'
-                          ? `${l.units_per_sale} piraso bawat bundle · ${pesos(l.price_centavos)} bawat bundle`
-                          : `${pesos(l.price_centavos)} bawat isa`}
+                          ? `${l.units_per_sale} units per bundle · ${pesos(l.price_centavos)} per bundle`
+                          : `${pesos(l.price_centavos)} each`}
                       </div></td>
                       <td style={{ width: 150 }}>
                         {l.custom ? <span className="block text-center tabular-nums">1</span> : <div className="join">
-                          <button type="button" className="pos-quantity-step btn btn-outline join-item" aria-label={`Bawasan ang ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty - 1)}><Minus className="size-4" aria-hidden="true" /></button>
-                          <input className="pos-quantity-input input input-bordered join-item text-center" inputMode="numeric" aria-label={`Dami ng ${l.name}`} value={l.qty} disabled={locked}
+                          <button type="button" className="pos-quantity-step btn btn-outline join-item" aria-label={`Decrease ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty - 1)}><Minus className="size-4" aria-hidden="true" /></button>
+                          <input className="pos-quantity-input input input-bordered join-item text-center" inputMode="numeric" aria-label={`Quantity of ${l.name}`} value={l.qty} disabled={locked}
                             onChange={(e) => changeQty(l, parseInt(e.target.value, 10))} />
-                          <button type="button" className="pos-quantity-step btn btn-outline join-item" aria-label={`Dagdagan ang ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty + 1)}><Plus className="size-4" aria-hidden="true" /></button>
+                          <button type="button" className="pos-quantity-step btn btn-outline join-item" aria-label={`Increase ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty + 1)}><Plus className="size-4" aria-hidden="true" /></button>
                         </div>}
                       </td>
                       <td className="money">{pesos(l.price_centavos * l.qty)}</td>
-                      <td className="pe-2"><button className="btn btn-sm btn-ghost text-error" aria-label={`Alisin ang ${l.name}`} disabled={locked}
+                      <td className="pe-2"><button className="btn btn-sm btn-ghost text-error" aria-label={`Remove ${l.name}`} disabled={locked}
                         onClick={() => setCart((c) => removeLine(c, l.product_id))}><X className="size-4" aria-hidden="true" /></button></td>
                     </tr>
                   ))}
@@ -399,16 +399,16 @@ export default function POS() {
           <div className="pos-cart-footer">
             <div className="pos-payment-details">
               <div className="flex items-center justify-between border-b border-base-300 pb-2 text-sm">
-                <span className="text-base-content/60">Bahagyang kabuuan</span><span className="money font-medium">{pesos(total)}</span>
+                <span className="text-base-content/60">Subtotal</span><span className="money font-medium">{pesos(total)}</span>
               </div>
               <div className="flex justify-between items-end py-2">
-                <span className="text-base-content/60">Kabuuang babayaran</span>
+                <span className="text-base-content/60">Total due</span>
                 <span className="cart-total" data-testid="total">{pesos(total)}</span>
               </div>
               <div className="mb-2">
-                <div className="label-text mb-1 block font-medium">Paraan ng bayad</div>
-                <div className="grid grid-cols-3 gap-1" role="group" aria-label="Paraan ng bayad">
-                  {[['cash', 'Cash'], ['ewallet', 'GCash / Maya'], ['utang', 'Utang']].map(([value, label]) => (
+                <div className="label-text mb-1 block font-medium">Payment method</div>
+                <div className="grid grid-cols-3 gap-1" role="group" aria-label="Payment method">
+                  { [['cash', 'Cash'], ['ewallet', 'GCash / Maya'], ['utang', 'Charge to Utang']].map(([value, label]) => (
                     <button key={value} type="button" className={`btn btn-sm px-1 ${paymentMethod === value ? 'btn-primary' : 'btn-outline'}`}
                       aria-pressed={paymentMethod === value} disabled={locked}
                       onClick={() => { setPaymentMethod(value); setMessage(null); }}>{label}</button>
@@ -416,56 +416,56 @@ export default function POS() {
                 </div>
               </div>
               {paymentMethod === 'cash' && <>
-                <label className="label-text mb-1 block font-medium" htmlFor="cash">Natanggap na bayad (₱)</label>
+                <label className="label-text mb-1 block font-medium" htmlFor="cash">Cash received (₱)</label>
                 <input id="cash" className={`input input-bordered input-lg w-full ${cashText && cash === null ? 'input-error' : ''}`} inputMode="decimal" placeholder="0.00"
                   value={cashText} disabled={locked} onChange={(e) => setCashText(e.target.value)} />
-                {cashText && cash === null && <div className="text-sm text-error">Maglagay ng tamang halaga, gaya ng 100 o 100.50.</div>}
+                {cashText && cash === null && <div className="text-sm text-error">Enter a valid amount, such as 100 or 100.50.</div>}
                 <div className="my-2 flex flex-wrap gap-1">
-                  <button className="btn btn-sm btn-outline btn-secondary" disabled={locked || total === 0} onClick={() => setCashText(centavosToInput(total))}>Eksakto</button>
+                  <button className="btn btn-sm btn-outline btn-secondary" disabled={locked || total === 0} onClick={() => setCashText(centavosToInput(total))}>Exact</button>
                   {QUICK_CASH.map((c) => <button key={c} className="btn btn-sm btn-outline btn-secondary" disabled={locked} onClick={() => setCashText(centavosToInput(c))}>{pesos(c).replace('.00', '')}</button>)}
                 </div>
                 {cash !== null && cart.length > 0 && (enough
-                  ? <div className="change-box text-success" data-testid="change">Sukli: {pesos(cash - total)}</div>
-                  : <div className="text-error font-semibold" data-testid="short">Kulang ng {pesos(total - cash)}</div>)}
+                  ? <div className="change-box text-success" data-testid="change">Change (Sukli): {pesos(cash - total)}</div>
+                  : <div className="text-error font-semibold" data-testid="short">Short by {pesos(total - cash)}</div>)}
               </>}
               {paymentMethod === 'ewallet' && <div className="rounded-lg bg-info/10 p-3 text-sm">
-                Tanggapin ang <strong className="tabular-nums">{pesos(total)}</strong> sa GCash / Maya, saka kumpletuhin ang benta.
+                Accept <strong className="tabular-nums">{pesos(total)}</strong> through GCash / Maya, then complete the sale.
               </div>}
               {paymentMethod === 'utang' && <div className="space-y-2 rounded-lg bg-warning/10 p-3">
-                <label className="label-text block font-medium" htmlFor="utang-customer">Suking uutangan</label>
+                <label className="label-text block font-medium" htmlFor="utang-customer">Customer to charge to Utang</label>
                 {customers.error && <ErrorAlert error={customers.error} onRetry={customers.reload} />}
                 <select id="utang-customer" className="select select-bordered w-full" value={selectedCustomerId}
                   disabled={locked || customers.loading} onChange={(e) => setCustomerId(e.target.value)}>
-                  <option value="">Pumili ng suki…</option>
+                  <option value="">Select a customer…</option>
                   {(customers.data?.data ?? []).map((customer) => <option key={customer.id} value={customer.id}>
-                    {customer.name} · utang {pesos(customer.outstanding_centavos)}
+                    {customer.name} · Utang {pesos(customer.outstanding_centavos)}
                   </option>)}
                 </select>
-                {(customers.data?.data ?? []).length === 0 && <div className="text-sm">Wala pang suki sa Lista.
-                  <button type="button" className="btn btn-sm btn-outline btn-primary ms-2" onClick={() => setNewCustomerOpen(true)}>Magdagdag ng suki</button>
+                {(customers.data?.data ?? []).length === 0 && <div className="text-sm">No customers on the Utang list yet.
+                  <button type="button" className="btn btn-sm btn-outline btn-primary ms-2" onClick={() => setNewCustomerOpen(true)}>Add customer</button>
                 </div>}
-                <div className="text-sm">Idagdag ang <strong className="tabular-nums">{pesos(total)}</strong> sa utang ng suking ito.</div>
+                <div className="text-sm">Add <strong className="tabular-nums">{pesos(total)}</strong> to this customer’s Utang balance.</div>
               </div>}
 
               {message && <div className={`pos-message alert alert-${message.kind === 'danger' ? 'error' : message.kind} mt-2 mb-0`} role="alert" aria-live="polite">{message.text}</div>}
 
               {phase === 'unknown' && (
                 <div className="alert alert-warning mt-2 mb-0" role="alert">
-                  <strong>Hindi makumpirma kung na-save ang bentang ito.</strong>
-                  <div className="text-sm my-1">Huwag munang magsimula ng bagong benta. Tingnan muna kung na-save ito.</div>
+                  <strong>Could not confirm whether this sale was saved.</strong>
+                  <div className="text-sm my-1">Do not start a new sale yet. Check whether this one was saved.</div>
                   <div className="flex gap-2 flex-wrap">
-                    <button className="btn btn-sm btn-neutral" onClick={checkStatus} disabled={checking}>{checking && <Spin />}Tingnan kung na-save</button>
-                    <button className="btn btn-sm btn-outline btn-neutral" onClick={submit} disabled={checking}>Subukan muli ang parehong benta</button>
+                    <button className="btn btn-sm btn-neutral" onClick={checkStatus} disabled={checking}>{checking && <Spin />}Check sale status</button>
+                    <button className="btn btn-sm btn-outline btn-neutral" onClick={submit} disabled={checking}>Retry the same sale</button>
                   </div>
                 </div>
               )}
               {phase === 'idle' && cart.length > 0 && (
-                <button className="btn btn-ghost btn-sm text-base-content/60 w-full mt-1" onClick={() => { setCart([]); setCashText(''); setMessage(null); }}>Alisin ang lahat ng item</button>
+                <button className="btn btn-ghost btn-sm text-base-content/60 w-full mt-1" onClick={() => { setCart([]); setCashText(''); setMessage(null); }}>Clear all items</button>
               )}
             </div>
             {phase !== 'unknown' && (
               <button className="pos-checkout-button btn btn-primary btn-lg w-full" disabled={!canPay} onClick={submit}>
-                {phase === 'submitting' ? <><Spin />Sine-save…</> : <><CreditCard className="size-5" aria-hidden="true" />Kumpletuhin ang benta</>}
+                {phase === 'submitting' ? <><Spin />Saving…</> : <><CreditCard className="size-5" aria-hidden="true" />Complete sale</>}
               </button>
             )}
           </div>
@@ -473,13 +473,13 @@ export default function POS() {
       </aside>
 
       {phase === 'done' && receipt && (
-        <Modal title="Kumpleto na ang benta ✔" dismissible={false} onClose={nextCustomer}
+        <Modal title="Sale complete ✔" dismissible={false} onClose={nextCustomer}
           footer={<>
-            <button className="btn btn-outline btn-secondary" onClick={() => window.print()} aria-label="I-print ang resibo"><Printer className="size-4" aria-hidden="true" />I-print ang resibo</button>
-            <button className="btn btn-primary" onClick={nextCustomer}>Susunod na suki</button>
+            <button className="btn btn-outline btn-secondary" onClick={() => window.print()} aria-label="Print receipt"><Printer className="size-4" aria-hidden="true" />Print receipt</button>
+            <button className="btn btn-primary" onClick={nextCustomer}>Next customer</button>
           </>}>
           <div className="text-center mb-3">
-            <div className="text-base-content/60">{receipt.payment_method === 'utang' ? 'Inutang' : receipt.payment_method === 'ewallet' ? 'Bayad sa GCash / Maya' : 'Sukli'}</div>
+            <div className="text-base-content/60">{receipt.payment_method === 'utang' ? 'Charged to Utang' : receipt.payment_method === 'ewallet' ? 'Paid with GCash / Maya' : 'Change (Sukli)'}</div>
             {receipt.payment_method === 'utang'
               ? <div className="text-xl font-bold">{receipt.customer_name}</div>
               : <div className="text-4xl text-success font-bold tabular-nums" data-testid="final-change">{pesos(receipt.change_centavos)}</div>}
@@ -489,35 +489,35 @@ export default function POS() {
           </div>
         </Modal>
       )}
-      {customOpen && <Modal title="Mabilis na idagdag · sariling halaga" onClose={() => setCustomOpen(false)}
-        footer={<><button className="btn btn-outline btn-secondary" type="button" onClick={() => setCustomOpen(false)}>Kanselahin</button>
-          <button className="btn btn-primary" type="submit" form="custom-item-form">Idagdag sa order</button></>}>
+      {customOpen && <Modal title="Quick add · custom price" onClose={() => setCustomOpen(false)}
+        footer={<><button className="btn btn-outline btn-secondary" type="button" onClick={() => setCustomOpen(false)}>Cancel</button>
+          <button className="btn btn-primary" type="submit" form="custom-item-form">Add to order</button></>}>
         <form id="custom-item-form" onSubmit={addCustom}>
-          <p className="mb-3 text-sm text-base-content/60">Para sa mga tinitimbang, bawang, yelo, o ni-repack na walang barcode. Hindi mababago ng minsanang item na ito ang naitatala mong stock.</p>
-          <label className="label-text mb-1 block font-medium" htmlFor="custom-item-name">Pangalan ng item</label>
+          <p className="mb-3 text-sm text-base-content/60">For weighed goods, garlic, ice, or repacked products without barcodes. This one-time item will not change your recorded stock.</p>
+          <label className="label-text mb-1 block font-medium" htmlFor="custom-item-name">Item name</label>
           <input id="custom-item-name" className="input input-bordered mb-3 w-full" value={customName} onChange={(e) => setCustomName(e.target.value)} maxLength={120} required autoFocus />
-          <label className="label-text mb-1 block font-medium" htmlFor="custom-item-amount">Sariling kabuuang halaga (₱)</label>
+          <label className="label-text mb-1 block font-medium" htmlFor="custom-item-amount">Custom total price (₱)</label>
           <input id="custom-item-amount" className="input input-bordered w-full" inputMode="decimal" placeholder="0.00" value={customAmount} onChange={(e) => setCustomAmount(e.target.value)} required />
         </form>
       </Modal>}
-      {newCustomerOpen && <Modal title="Magdagdag ng suki sa Lista" onClose={() => !newCustomerBusy && setNewCustomerOpen(false)}
-        footer={<><button className="btn btn-outline btn-secondary" type="button" onClick={() => setNewCustomerOpen(false)} disabled={newCustomerBusy}>Kanselahin</button>
-          <button className="btn btn-primary" type="submit" form="pos-new-customer-form" disabled={newCustomerBusy}>{newCustomerBusy && <Spin />}I-save ang suki</button></>}>
+      {newCustomerOpen && <Modal title="Add customer to Utang list" onClose={() => !newCustomerBusy && setNewCustomerOpen(false)}
+        footer={<><button className="btn btn-outline btn-secondary" type="button" onClick={() => setNewCustomerOpen(false)} disabled={newCustomerBusy}>Cancel</button>
+          <button className="btn btn-primary" type="submit" form="pos-new-customer-form" disabled={newCustomerBusy}>{newCustomerBusy && <Spin />}Save customer</button></>}>
         <form id="pos-new-customer-form" onSubmit={createCustomer}>
           {newCustomerError && <div role="alert" className="alert alert-error mb-3">{newCustomerError}</div>}
-          <label className="label-text mb-1 block font-medium" htmlFor="pos-customer-name">Pangalan</label>
+          <label className="label-text mb-1 block font-medium" htmlFor="pos-customer-name">Name</label>
           <input id="pos-customer-name" className="input input-bordered mb-3 w-full" value={newCustomerName}
             onChange={(e) => setNewCustomerName(e.target.value)} maxLength={120} required autoFocus />
-          <label className="label-text mb-1 block font-medium" htmlFor="pos-customer-address">Palayaw / tirahan (opsyonal)</label>
+          <label className="label-text mb-1 block font-medium" htmlFor="pos-customer-address">Nickname / address (optional)</label>
           <input id="pos-customer-address" className="input input-bordered mb-3 w-full" value={newCustomerAddress}
             onChange={(e) => setNewCustomerAddress(e.target.value)} maxLength={160} />
-          <label className="label-text mb-1 block font-medium" htmlFor="pos-customer-limit">Limitasyon ng utang (₱, opsyonal)</label>
+          <label className="label-text mb-1 block font-medium" htmlFor="pos-customer-limit">Utang limit (₱, optional)</label>
           <input id="pos-customer-limit" className="input input-bordered w-full" inputMode="decimal" value={newCustomerLimit}
-            onChange={(e) => setNewCustomerLimit(e.target.value)} placeholder="Walang limitasyon" />
+            onChange={(e) => setNewCustomerLimit(e.target.value)} placeholder="No limit" />
         </form>
       </Modal>}
       {scannerOpen && (
-        <Suspense fallback={<Loading text="Binubuksan ang scanner…" />}>
+        <Suspense fallback={<Loading text="Opening scanner…" />}>
           <BarcodeScanner onClose={() => setScannerOpen(false)} onScan={onBarcodeScan} />
         </Suspense>
       )}

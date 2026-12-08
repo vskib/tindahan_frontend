@@ -23,8 +23,8 @@ describe('Login', () => {
 
     await user.type(screen.getByLabelText('Email'), 'cashier@example.com');
     await user.type(screen.getByLabelText('Password'), 'test-password');
-    await user.click(screen.getByRole('checkbox', { name: /Alalahanin ako/ }));
-    await user.click(screen.getByRole('button', { name: /Mag-sign in/i }));
+    await user.click(screen.getByRole('checkbox', { name: /Remember me/ }));
+    await user.click(screen.getByRole('button', { name: /Sign in/i }));
 
     await waitFor(() => expect(loginMock).toHaveBeenCalledWith('cashier@example.com', 'test-password', true));
     expect(window.localStorage.getItem('tindahan.lastAccount')).toBe('cashier@example.com');

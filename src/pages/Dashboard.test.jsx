@@ -32,20 +32,20 @@ describe('Dashboard charts', () => {
 
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
 
-    expect(await screen.findByText('Buod ng benta bawat araw')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /bar chart ng kabuuang benta bawat araw/i })).toBeInTheDocument();
-    expect(screen.getByText('Kalagayan ng stock')).toBeInTheDocument();
-    expect(screen.getByText('May stock')).toBeInTheDocument();
-    expect(screen.getByText('Ubos na ang stock')).toBeInTheDocument();
-    expect(screen.getByText('Mga pinakamabentang produkto')).toBeInTheDocument();
+    expect(await screen.findByText('Daily sales summary')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /daily total sales for the previous seven days/i })).toBeInTheDocument();
+    expect(screen.getByText('Inventory status')).toBeInTheDocument();
+    expect(screen.getByText('In stock')).toBeInTheDocument();
+    expect(screen.getByText('Out of stock')).toBeInTheDocument();
+    expect(screen.getByText('Best-selling products')).toBeInTheDocument();
     expect(await screen.findByText('Pandesal')).toBeInTheDocument();
-    expect(screen.getByText('Benta ayon sa kategorya')).toBeInTheDocument();
+    expect(screen.getByText('Sales by category')).toBeInTheDocument();
     expect(screen.getByText('Bakery')).toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Lingguhan' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Lingguhan' })).toHaveAttribute('aria-pressed', 'true'));
-    expect(screen.getByText('Kita sa benta · nakaraang 12 linggo')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Weekly' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Weekly' })).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.getByText('Sales revenue · previous 12 weeks')).toBeInTheDocument();
   });
 
   it('uses semantic KPI colors and offers a sale action when charts are empty', async () => {
@@ -67,11 +67,11 @@ describe('Dashboard charts', () => {
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
 
     const badgeColor = (label) => screen.getByText(label).parentElement.querySelector('.badge').style.backgroundColor;
-    await screen.findByText('Buod ng benta bawat araw');
-    expect(badgeColor('Kabuuang produkto')).toBe('rgb(21, 128, 61)');
-    expect(badgeColor('Babala: kaunti na ang stock')).toBe('rgb(217, 119, 6)');
-    expect(badgeColor('Mga ubos na produkto')).toBe('rgb(225, 29, 72)');
-    expect(badgeColor('Benta ngayong araw')).toBe('rgb(21, 128, 61)');
-    expect(screen.getAllByRole('link', { name: /magsimula ng benta/i })).toHaveLength(2);
+    await screen.findByText('Daily sales summary');
+    expect(badgeColor('Total products')).toBe('rgb(21, 128, 61)');
+    expect(badgeColor('Low stock warning')).toBe('rgb(217, 119, 6)');
+    expect(badgeColor('Out-of-stock products')).toBe('rgb(225, 29, 72)');
+    expect(badgeColor('Sales today')).toBe('rgb(21, 128, 61)');
+    expect(screen.getAllByRole('link', { name: /start selling/i })).toHaveLength(2);
   });
 });

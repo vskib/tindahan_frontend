@@ -12,9 +12,9 @@ export function productImageUrl(path) {
 export async function uploadProductImage(file) {
   const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.type];
   if (!extension || file.size > MAX_PRODUCT_IMAGE_SIZE) {
-    throw new Error('Pumili ng JPG, PNG, o WebP na larawang hanggang 5 MB.');
+    throw new Error('Choose a JPG, PNG, or WebP image up to 5 MB.');
   }
-  if (!supabase) throw new Error('Hindi magamit ang imbakan ng larawan. Tingnan ang configuration ng Supabase.');
+  if (!supabase) throw new Error('Image storage is unavailable. Check the Supabase configuration.');
 
   const path = `products/${crypto.randomUUID()}.${extension}`;
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
@@ -22,12 +22,12 @@ export async function uploadProductImage(file) {
     contentType: file.type,
     upsert: false,
   });
-  if (error) throw new Error(`Hindi na-upload ang larawan: ${error.message}`);
+  if (error) throw new Error(`Image upload failed: ${error.message}`);
   return path;
 }
 
 export async function removeProductImage(path) {
   if (!path || !supabase) return;
   const { error } = await supabase.storage.from(BUCKET).remove([path]);
-  if (error) throw new Error(`Hindi naalis ang na-upload na larawan: ${error.message}`);
+  if (error) throw new Error(`Uploaded image could not be removed: ${error.message}`);
 }

@@ -16,7 +16,7 @@ export default function Modal({ title, onClose, children, footer, size = '', dis
       <div className={`modal-box max-h-[calc(100vh-2rem)] p-0 ${size}`}>
         <div className="flex items-center justify-between border-b border-base-300 px-5 py-4">
           <h2 className="text-lg font-semibold" id={titleId}>{title}</h2>
-          {dismissible && <button type="button" className="btn btn-sm btn-circle btn-ghost" aria-label="Isara" onClick={onClose}>×</button>}
+          {dismissible && <button type="button" className="btn btn-sm btn-circle btn-ghost" aria-label="Close" onClick={onClose}>×</button>}
         </div>
         <div className="max-h-[calc(100vh-12rem)] overflow-y-auto p-5">{children}</div>
         {footer && <div className="modal-action mt-0 border-t border-base-300 px-5 py-4">{footer}</div>}

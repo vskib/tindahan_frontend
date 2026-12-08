@@ -39,7 +39,7 @@ describe('POS product cards', () => {
     const card = name.closest('.pos-product-card');
     expect(card).toHaveTextContent('Meryenda');
     expect(card).toHaveTextContent('₱40.00');
-    expect(card).toHaveTextContent('3 ang stock');
+    expect(card).toHaveTextContent('3 in stock');
     expect(card).not.toHaveTextContent('SKU 123456789');
     expect(card.querySelector('.pos-product-media .pos-product-image')).toHaveClass(
       'max-h-full',
@@ -49,6 +49,6 @@ describe('POS product cards', () => {
       'object-contain',
     );
     expect(screen.getByRole('button', { name: /Add .* to favorites/ })).toHaveClass('absolute', 'right-3.5', 'top-3.5', 'z-10');
-    expect(screen.queryByText('Maghanap ng produkto', { exact: true })).not.toBeInTheDocument();
+    expect(document.querySelector('.pos-search-hint')).not.toBeInTheDocument();
   });
 });

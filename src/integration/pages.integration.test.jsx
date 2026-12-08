@@ -48,9 +48,9 @@ describe('end to end through the real backend', () => {
     loginAs(cashier, 'cashier', 'Juan Cashier');
     const user = userEvent.setup();
     render(<POS />);
-    await user.click(screen.getByRole('button', { name: 'I-scan ang barcode' }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent(/Kailangan ng ligtas na koneksyon|Hindi suportado ng browser/);
-    await user.click(screen.getAllByRole('button', { name: 'Isara' }).at(-1));
+    await user.click(screen.getByRole('button', { name: 'Scan barcode' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/secure connection|does not support camera scanning/i);
+    await user.click(screen.getAllByRole('button', { name: 'Close' }).at(-1));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -62,17 +62,17 @@ describe('end to end through the real backend', () => {
     loginAs(cashier, 'cashier', 'Juan Cashier');
     const user = userEvent.setup();
     render(<POS />);
-    await user.type(screen.getByLabelText(/maghanap ng produkto/i), `${tag} Candy`);
+    await user.type(screen.getByLabelText(/search products by name or barcode/i), `${tag} Candy`);
     const productTile = await tile(`${tag} Candy`);
-    expect(productTile).toHaveTextContent('₱5.00 / bundle na 3 piraso');
-    expect(productTile).toHaveTextContent('3 bundle ang stock');
+    expect(productTile).toHaveTextContent('₱5.00 / bundle of 3');
+    expect(productTile).toHaveTextContent('3 bundles in stock');
     await user.click(productTile);
     await user.click(productTile);
     expect(screen.getByTestId('total')).toHaveTextContent('₱10.00');
-    await user.type(screen.getByLabelText(/natanggap na bayad/i), '10');
-    await user.click(screen.getByRole('button', { name: /kumpletuhin ang benta/i }));
+    await user.type(screen.getByLabelText(/cash received/i), '10');
+    await user.click(screen.getByRole('button', { name: /complete sale/i }));
     const receipt = await screen.findByTestId('receipt');
-    expect(receipt).toHaveTextContent('2 × ₱5.00 kada bundle (3 piraso)');
+    expect(receipt).toHaveTextContent('2 × ₱5.00 per bundle (3 units)');
     expect(await dbStock(pid)).toBe(3);
   });
 
@@ -81,14 +81,14 @@ describe('end to end through the real backend', () => {
     loginAs(cashier, 'cashier', 'Juan Cashier');
     const user = userEvent.setup();
     render(<POS />);
-    await user.type(screen.getByLabelText(/maghanap ng produkto/i), `${tag} Sardines`);
+    await user.type(screen.getByLabelText(/search products by name or barcode/i), `${tag} Sardines`);
     await user.click(await tile(`${tag} Sardines`));
     await user.click(await tile(`${tag} Sardines`));
     expect(screen.getByTestId('total')).toHaveTextContent('₱51.50');
-    await user.type(screen.getByLabelText(/natanggap na bayad/i), '100');
+    await user.type(screen.getByLabelText(/cash received/i), '100');
     expect(screen.getByTestId('change')).toHaveTextContent('₱48.50');
-    await user.click(screen.getByRole('button', { name: /kumpletuhin ang benta/i }));
-    expect(await screen.findByText('Kumpleto na ang benta ✔')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /complete sale/i }));
+    expect(await screen.findByText('Sale complete ✔')).toBeInTheDocument();
     const receipt = screen.getByTestId('receipt');
     txn = /TXN-\d{8}-\d{6}/.exec(receipt.textContent)[0];
     expect(receipt).toHaveTextContent('Test Tindahan');
@@ -105,14 +105,14 @@ describe('end to end through the real backend', () => {
     loginAs(cashier, 'cashier', 'Juan Cashier');
     const user = userEvent.setup();
     render(<POS />);
-    await user.type(screen.getByLabelText(/maghanap ng produkto/i), `${tag} Sardines`);
+    await user.type(screen.getByLabelText(/search products by name or barcode/i), `${tag} Sardines`);
     await user.click(await tile(`${tag} Sardines`));
-    const qty = screen.getByLabelText(`Dami ng ${tag} Sardines`);
+    const qty = screen.getByLabelText(`Quantity of ${tag} Sardines`);
     await user.clear(qty); await user.type(qty, '8');
     // someone else buys 7 of the 8 meanwhile (directly through the database function)
     await svc.query('select public.checkout_sale($1,$2,$3::jsonb,$4)', [cashier, uuid(), JSON.stringify([{ product_id: pid, qty: 7 }]), 99999]);
-    await user.type(screen.getByLabelText(/natanggap na bayad/i), '500');
-    await user.click(screen.getByRole('button', { name: /kumpletuhin ang benta/i }));
+    await user.type(screen.getByLabelText(/cash received/i), '500');
+    await user.click(screen.getByRole('button', { name: /complete sale/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/Not enough stock.*1 available, 8 requested/);
     expect(await dbStock(pid)).toBe(1);
   });
@@ -122,33 +122,33 @@ describe('end to end through the real backend', () => {
     const user = userEvent.setup();
     const { unmount } = render(<MemoryRouter><Sales /></MemoryRouter>);
     expect(await screen.findByText(txn)).toBeInTheDocument();
-    expect(await screen.findByText('Ulat ng lingguhang benta')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Gumawa ng buod ng benta' }));
-    expect(await screen.findByRole('columnheader', { name: 'Linggong nagsisimula (Lunes)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'I-download ang CSV' })).toBeEnabled();
+    expect(await screen.findByText('Weekly sales report')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Generate sales report' }));
+    expect(await screen.findByRole('columnheader', { name: 'Week starting (Monday)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeEnabled();
     const row = screen.getByText(txn).closest('tr');
     expect(row).toHaveTextContent('₱51.50');
     expect(row).toHaveTextContent('₱100.00');
     expect(row).toHaveTextContent('₱48.50');
-    expect(screen.queryByText('Benta bawat araw')).not.toBeInTheDocument();         // owner-only
-    await user.click(within(row).getByRole('button', { name: /tingnan/i }));
-    expect(await screen.findByText('Detalye ng benta')).toBeInTheDocument();
-    expect((await screen.findAllByTestId('receipt')).at(-1)).toHaveTextContent('(kopya)');
+    expect(screen.queryByText('Sales by day')).not.toBeInTheDocument();         // owner-only
+    await user.click(within(row).getByRole('button', { name: /view/i }));
+    expect(await screen.findByText('Sale details')).toBeInTheDocument();
+    expect((await screen.findAllByTestId('receipt')).at(-1)).toHaveTextContent('(copy)');
     unmount();
     render(<MemoryRouter><Products /></MemoryRouter>);
-    await user.type(await screen.findByLabelText('Maghanap ng produkto'), `${tag} Sardines`);
+    await user.type(await screen.findByLabelText('Search products'), `${tag} Sardines`);
     expect(await screen.findByText(`${tag} Sardines`)).toBeInTheDocument();
-    expect(screen.queryByText('Puhunan')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /magdagdag ng produkto/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /i-edit/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('Cost')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /add product/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /edit/i })).not.toBeInTheDocument();
   });
 
   it('owner: dashboard shows today\'s sales and the recent sale', async () => {
     loginAs(owner, 'owner', 'Aling Nena');
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
-    expect(await screen.findByText('Benta ngayong araw')).toBeInTheDocument();
+    expect(await screen.findByText('Sales today')).toBeInTheDocument();
     expect(await screen.findByText(txn)).toBeInTheDocument();
-    expect(screen.getByText('Mga transaksyon ngayong araw')).toBeInTheDocument();
+    expect(screen.getByText('Daily sales summary')).toBeInTheDocument();
   });
 
   it('owner: adds a product through the form (pesos in, centavos stored), and a duplicate barcode is explained', async () => {
@@ -156,51 +156,51 @@ describe('end to end through the real backend', () => {
     const user = userEvent.setup();
     render(<MemoryRouter><Products /></MemoryRouter>);
     const add = async (name, barcode) => {
-      await user.click(await screen.findByRole('button', { name: /magdagdag ng produkto/i }));
-      await user.type(screen.getByLabelText('Pangalan ng produkto'), name);
+      await user.click(await screen.findByRole('button', { name: /add product/i }));
+      await user.type(screen.getByLabelText('Product name'), name);
       await user.type(screen.getByLabelText(/barcode/i), barcode);
-      await user.clear(screen.getByLabelText('Kategorya'));
-      await user.type(screen.getByLabelText('Kategorya'), 'Snacks');
-      await user.type(screen.getByLabelText(/tingian na presyo/i), '25.50');
-      await user.type(screen.getByLabelText(/puhunan/i), '18');
-      await user.clear(screen.getByLabelText('Panimulang stock')); await user.type(screen.getByLabelText('Panimulang stock'), '12');
-      await user.click(screen.getByRole('button', { name: 'I-save' }));
+      await user.clear(screen.getByLabelText('Category'));
+      await user.type(screen.getByLabelText('Category'), 'Snacks');
+      await user.type(screen.getByLabelText(/individual price/i), '25.50');
+      await user.type(screen.getByLabelText(/cost/i), '18');
+      await user.clear(screen.getByLabelText('Initial stock')); await user.type(screen.getByLabelText('Initial stock'), '12');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
     };
     await add(`${tag} Biscuit`, `${tag}-BC`);
-    await waitFor(() => expect(screen.queryByText('Magdagdag ng produkto')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Add product' })).not.toBeInTheDocument());
     const row = (await infra.sup.query(`select p.price_centavos, p.stock_qty, c.cost_centavos from public.products p join public.product_costs c on c.product_id=p.id where p.name=$1`, [`${tag} Biscuit`])).rows[0];
     expect(row).toEqual({ price_centavos: '2550', stock_qty: 12, cost_centavos: '1800' });
     await add(`${tag} Biscuit 2`, `${tag}-bc`);                                // same barcode, different case
     expect(await screen.findByText(/already uses this barcode/i)).toBeInTheDocument();
-    expect(screen.getByText('Magdagdag ng produkto')).toBeInTheDocument();               // form stays open for correction
+    expect(screen.getByRole('heading', { name: 'Add product' })).toBeInTheDocument();               // form stays open for correction
   });
 
   it('owner: inventory adjustment goes through the audited path; negative stock is blocked in the form', async () => {
     loginAs(owner, 'owner', 'Aling Nena');
     const user = userEvent.setup();
     render(<MemoryRouter><Inventory /></MemoryRouter>);
-    await user.type(await screen.findByLabelText('Maghanap ng produkto'), `${tag} Sardines`);
-    await user.click(await screen.findByRole('button', { name: /magdagdag \/ mag-ayos ng stock/i }));
-    expect(await screen.findByText(/Kasalukuyang stock sa system/)).toHaveTextContent('1');
-    await user.type(screen.getByLabelText('Dami ng natanggap'), '24');
-    expect(screen.getByText(/Magbabago ang stock/).closest('.alert')).toHaveTextContent('mula 1 tungo sa 25 (+24)');
-    await user.click(screen.getByRole('button', { name: 'I-save' }));
+    await user.type(await screen.findByLabelText('Search products'), `${tag} Sardines`);
+    await user.click(await screen.findByRole('button', { name: /add \/ adjust stock/i }));
+    expect(await screen.findByText(/Current system stock/)).toHaveTextContent('1');
+    await user.type(screen.getByLabelText('Quantity received'), '24');
+    expect(screen.getByText(/Stock will change/).closest('.alert')).toHaveTextContent('from 1 to 25 (+24)');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect(await dbStock(pid)).toBe(25));
     const mv = (await infra.sup.query(`select delta, qty_after, reason from public.inventory_movements where product_id=$1 order by created_at desc limit 1`, [pid])).rows[0];
     expect(mv).toEqual({ delta: 24, qty_after: 25, reason: 'new_delivery' });
 
-    await user.click(await screen.findByRole('button', { name: /magdagdag \/ mag-ayos ng stock/i }));
-    await user.selectOptions(screen.getByLabelText('Dahilan'), 'damaged');
-    await user.type(screen.getByLabelText(/dami ng nasira/i), '99');
-    expect(await screen.findByText(/Magiging negatibo ang stock/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'I-save' })).toBeDisabled();
+    await user.click(await screen.findByRole('button', { name: /add \/ adjust stock/i }));
+    await user.selectOptions(screen.getByLabelText('Reason'), 'damaged');
+    await user.type(screen.getByLabelText(/quantity damaged/i), '99');
+    expect(await screen.findByText(/Stock cannot be negative/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(await dbStock(pid)).toBe(25);
   });
 
   it('owner: sales history includes daily totals for the day', async () => {
     loginAs(owner, 'owner', 'Aling Nena');
     render(<MemoryRouter><Sales /></MemoryRouter>);
-    expect(await screen.findByText('Benta bawat araw')).toBeInTheDocument();
+    expect(await screen.findByText('Sales by day')).toBeInTheDocument();
     expect(await screen.findByText(txn)).toBeInTheDocument();
   });
 });
