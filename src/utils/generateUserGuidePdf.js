@@ -1,9 +1,5 @@
-const FILE_NAME = 'Ches-Tindahan-User-Guide.pdf';
-const PAGE_WIDTH = 210;
-const PAGE_HEIGHT = 297;
+const FILE_NAME = 'TindaFlow-User-Guide.pdf';
 const LEFT = 18;
-const RIGHT = 192;
-const CONTENT_BOTTOM = 268;
 
 const sections = [
   {
@@ -59,23 +55,27 @@ const sections = [
 export async function generateUserGuidePdf() {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ format: 'a4', unit: 'mm' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const right = pageWidth - LEFT;
+  const contentBottom = pageHeight - 29;
   let y = 0;
 
   const addContinuationPage = () => {
     doc.addPage();
     doc.setFillColor(21, 128, 61);
-    doc.rect(0, 0, PAGE_WIDTH, 3, 'F');
+    doc.rect(0, 0, pageWidth, 3, 'F');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
     doc.setTextColor(15, 23, 42);
-    doc.text("Che's Tindahan | POS & Inventory User Guide", LEFT, 15);
+    doc.text('TindaFlow | POS & Inventory User Guide', LEFT, 15);
     doc.setDrawColor(226, 232, 240);
-    doc.line(LEFT, 20, RIGHT, 20);
+    doc.line(LEFT, 20, right, 20);
     y = 29;
   };
 
   const ensureSpace = (height) => {
-    if (y + height > CONTENT_BOTTOM) addContinuationPage();
+    if (y + height > contentBottom) addContinuationPage();
   };
 
   const addParagraph = (text, options = {}) => {
@@ -83,7 +83,7 @@ export async function generateUserGuidePdf() {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(fontSize);
     const textX = bullet ? LEFT + 6 : LEFT;
-    const lines = doc.splitTextToSize(text, RIGHT - textX);
+    const lines = doc.splitTextToSize(text, right - textX);
     const lineHeight = 5;
     const height = lines.length * lineHeight;
     ensureSpace(height + (bullet ? 2 : 0));
@@ -97,13 +97,13 @@ export async function generateUserGuidePdf() {
   };
 
   doc.setFillColor(15, 23, 42);
-  doc.rect(0, 0, PAGE_WIDTH, 59, 'F');
+  doc.rect(0, 0, pageWidth, 59, 'F');
   doc.setFillColor(21, 128, 61);
-  doc.rect(0, 0, PAGE_WIDTH, 5, 'F');
+  doc.rect(0, 0, pageWidth, 5, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(19);
   doc.setTextColor(255, 255, 255);
-  doc.text("Che's Tindahan", LEFT, 25);
+  doc.text('TindaFlow', LEFT, 25);
   doc.setFontSize(13);
   doc.text('POS & Inventory User Guide', LEFT, 34);
   doc.setFont('helvetica', 'normal');
@@ -130,12 +130,12 @@ export async function generateUserGuidePdf() {
   const tip = 'Store tip: Count cash and check stock at closing time. Record every sale and every Hulog so tomorrow starts with clear numbers.';
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
-  const tipLines = doc.splitTextToSize(tip, RIGHT - LEFT - 12);
+  const tipLines = doc.splitTextToSize(tip, right - LEFT - 12);
   const tipHeight = Math.max(22, tipLines.length * 4.8 + 12);
   ensureSpace(tipHeight + 3);
   doc.setFillColor(236, 253, 245);
   doc.setDrawColor(187, 247, 208);
-  doc.roundedRect(LEFT, y, RIGHT - LEFT, tipHeight, 2, 2, 'FD');
+  doc.roundedRect(LEFT, y, right - LEFT, tipHeight, 2, 2, 'FD');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(21, 128, 61);
@@ -150,12 +150,12 @@ export async function generateUserGuidePdf() {
     doc.setPage(page);
     doc.setDrawColor(226, 232, 240);
     doc.setLineWidth(0.3);
-    doc.line(LEFT, 279, RIGHT, 279);
+    doc.line(LEFT, pageHeight - 18, right, pageHeight - 18);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
-    doc.text("Che's Tindahan | Quick Start Guide", LEFT, 285);
-    doc.text(`Page ${page} of ${pageCount}`, RIGHT, 285, { align: 'right' });
+    doc.text('TindaFlow | Quick Start Guide', LEFT, pageHeight - 12);
+    doc.text(`Page ${page} of ${pageCount}`, right, pageHeight - 12, { align: 'right' });
   }
 
   doc.save(FILE_NAME);

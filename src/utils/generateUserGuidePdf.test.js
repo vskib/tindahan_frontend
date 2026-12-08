@@ -23,6 +23,7 @@ vi.mock('jspdf', () => ({
       setTextColor: vi.fn(),
       splitTextToSize: vi.fn((text) => [text]),
       text: vi.fn((text) => { pdfState.textCalls.push(text); }),
+      internal: { pageSize: { getWidth: () => 210, getHeight: () => 297 } },
     };
   }),
 }));
@@ -42,7 +43,9 @@ describe('generateUserGuidePdf', () => {
 
     const doc = jsPDF.mock.results[0].value;
     const text = pdfState.textCalls.flatMap((entry) => Array.isArray(entry) ? entry : [entry]).join('\n');
-    expect(doc.save).toHaveBeenCalledWith('Ches-Tindahan-User-Guide.pdf');
+    expect(doc.save).toHaveBeenCalledWith('TindaFlow-User-Guide.pdf');
+    expect(text).toContain('TindaFlow | POS & Inventory User Guide');
+    expect(text).not.toContain("Che's Tindahan");
     expect(text).toContain('POS & Inventory User Guide');
     expect(text).toContain('Mga paborito');
     expect(text).toContain('Sukli');

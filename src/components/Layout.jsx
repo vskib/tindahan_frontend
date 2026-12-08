@@ -43,7 +43,7 @@ export default function Layout() {
     <div className="app-shell min-h-screen xl:grid xl:grid-cols-[248px_minmax(0,1fr)]">
       <aside className="app-sidebar hidden flex-col border-r border-base-300 bg-base-100 p-4 xl:sticky xl:top-0 xl:flex xl:h-screen">
         <div className="app-brand flex min-w-0 items-center gap-3 px-1 pb-3 md:px-2 md:pb-8">
-          <img className="h-10 w-10 shrink-0 object-contain" src="/grocery-store.png" alt="" />
+          <img className="h-10 w-10 shrink-0 object-contain" src="/logo.webp" alt="" />
           <span className="min-w-0 flex-1 whitespace-normal break-words text-base font-bold leading-tight">{profile.store_name}</span>
         </div>
         <div className="mb-2 px-3 text-xs font-bold tracking-widest text-base-content/50">STORE</div>
@@ -67,7 +67,7 @@ export default function Layout() {
         <header className="app-topbar sticky top-0 z-30 border-b border-base-300 bg-base-100/95 px-4 backdrop-blur sm:px-6 xl:px-8">
           <div className="mx-auto flex min-h-16 max-w-screen-xl items-center justify-between gap-4 md:min-h-20">
             <div className="flex min-w-0 items-center gap-3">
-              <img className="size-9 shrink-0 object-contain xl:hidden" src="/grocery-store.png" alt="" />
+              <img className="size-9 shrink-0 object-contain xl:hidden" src="/logo.webp" alt="" />
               <div className="min-w-0">
                 <div className="text-xs text-base-content/60">{greeting}, {firstName}</div>
                 <div className="truncate font-bold">{activeItem?.label ?? 'Store'}</div>

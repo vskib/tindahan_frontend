@@ -22,6 +22,8 @@ describe('Landing user guide download', () => {
     const user = userEvent.setup();
     render(<MemoryRouter><Landing /></MemoryRouter>);
 
+    expect(screen.getAllByText('TindaFlow')).toHaveLength(2);
+    expect(screen.queryByText('Che’s Tindahan')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Download User Guide (PDF)' }));
 
     const loadingButton = screen.getByRole('button', { name: 'Preparing PDF…' });

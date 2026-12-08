@@ -63,9 +63,9 @@ export default function Landing() {
   return (
     <main className="landing-page">
       <header className="landing-nav">
-        <a className="landing-brand" href="#home" aria-label="Che's Tindahan home page">
-          <img src="/grocery-store.png" alt="" />
-          <span>Che’s Tindahan</span>
+        <a className="landing-brand" href="#home" aria-label="TindaFlow home page">
+          <img src="/logo.webp" alt="" />
+          <span>TindaFlow</span>
         </a>
         <nav aria-label="Main navigation">
           <a className="landing-nav-link" href="#features">Features</a>
@@ -95,7 +95,7 @@ export default function Landing() {
           <div className="landing-orbit landing-orbit-two" />
           <div className="landing-pos-card">
             <div className="landing-pos-top">
-              <span className="landing-pos-brand"><img src="/grocery-store.png" alt="" /> Store POS</span>
+              <span className="landing-pos-brand"><img src="/logo.webp" alt="" /> Store POS</span>
               <span className="landing-open"><i /> OPEN</span>
             </div>
             <div className="landing-pos-title">Quick checkout</div>
@@ -150,7 +150,7 @@ export default function Landing() {
       </section>
 
       <footer className="landing-footer">
-        <a className="landing-brand" href="#home"><img src="/grocery-store.png" alt="" /><span>Che’s Tindahan</span></a>
+        <a className="landing-brand" href="#home"><img src="/logo.webp" alt="" /><span>TindaFlow</span></a>
         <span>Make every day a little easier.</span>
       </footer>
     </main>

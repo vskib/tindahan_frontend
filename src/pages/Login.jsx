@@ -27,9 +27,9 @@ export default function Login() {
   return (
     <main className="login-page">
       <section className="login-story">
-        <Link className="login-brand" to="/" aria-label="Che's Tindahan home page">
-          <img src="/grocery-store.png" alt="" />
-          <span>Che’s Tindahan</span>
+        <Link className="login-brand" to="/" aria-label="TindaFlow home page">
+          <img src="/logo.webp" alt="" />
+          <span>TindaFlow</span>
         </Link>
         <div className="login-story-copy">
           <span className="login-kicker"><i /> YOUR STORE</span>
@@ -48,7 +48,7 @@ export default function Login() {
       <section className="login-main">
         <div className="login-main-top"><Link to="/">Back to home <ArrowUpRight className="size-4" aria-hidden="true" /></Link></div>
         <div className="login-form-wrap">
-          <div className="login-mobile-brand"><img src="/grocery-store.png" alt="" /><span>Che’s Tindahan</span></div>
+          <div className="login-mobile-brand"><img src="/logo.webp" alt="" /><span>TindaFlow</span></div>
           <div className="login-form-heading">
             <span className="login-form-eyebrow">WELCOME BACK</span>
             <h2>Sign in to your store</h2>
@@ -73,7 +73,7 @@ export default function Login() {
           </form>
           <div className="login-form-footer"><ShieldCheck className="size-4" aria-hidden="true" /> Your administrator manages access to your store.</div>
         </div>
-        <div className="login-main-footer">© Che’s Tindahan <span>·</span> Easier store management</div>
+        <div className="login-main-footer">© TindaFlow <span>·</span> Easier store management</div>
       </section>
     </main>
   );
