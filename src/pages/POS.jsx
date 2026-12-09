@@ -474,7 +474,7 @@ export default function POS() {
       </aside>
 
       {phase === 'done' && receipt && (
-        <Modal title="Sale complete ✔" dismissible={false} onClose={nextCustomer}
+        <Modal title="Sale complete" dismissible={false} onClose={nextCustomer}
           footer={<>
             <button className="btn btn-outline btn-secondary" onClick={() => window.print()} aria-label="Print receipt"><Printer className="size-4" aria-hidden="true" />Print receipt</button>
             <button className="btn btn-primary" onClick={nextCustomer}>Next customer</button>

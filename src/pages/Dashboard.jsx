@@ -294,7 +294,7 @@ export default function Dashboard() {
             <div className="col-span-12 lg:col-span-5">
               <div className="card h-full border border-base-300 bg-base-100 shadow-sm">
                 <div className="flex items-center justify-between border-b border-base-300 px-4 py-3"><strong>Stock to watch</strong><Link className="link link-primary flex items-center gap-1 text-sm" to="/inventory">View inventory <ArrowRight className="size-4" aria-hidden="true" /></Link></div>
-                {x.low_stock.length === 0 ? <Empty>All products are sufficiently stocked. ✔</Empty> : (
+                {x.low_stock.length === 0 ? <Empty>All products are sufficiently stocked.</Empty> : (
                   <table className="table table-xs"><tbody>{x.low_stock.map((p) => (
                     <tr key={p.id}><td>{p.name}</td><td className="money"><span className={`badge ${p.stock_qty === 0 ? 'badge-error' : 'badge-warning'}`}>{p.stock_qty === 0 ? 'Out of stock' : `${p.stock_qty} left`}</span></td></tr>))}</tbody></table>)}
                 {x.low_stock_count > x.low_stock.length && <div className="border-t border-base-300 px-4 py-3 text-sm text-base-content/60">Showing {x.low_stock.length} of {x.low_stock_count}.</div>}

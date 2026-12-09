@@ -144,7 +144,7 @@ function StockTab() {
         <div className="flex items-center gap-2 border-b border-base-300 bg-base-100 px-4 py-3"><TriangleAlert className="size-4 text-warning" aria-hidden="true" /><strong>Low stock</strong> {low.data && <span className="badge badge-warning ms-1">{low.data.total}</span>}</div>
         <div className="card-body">
           <ErrorAlert error={low.error} onRetry={low.reload} />
-          {low.data && low.data.data.length === 0 && <span className="text-success">All products are sufficiently stocked. ✔</span>}
+          {low.data && low.data.data.length === 0 && <span className="text-success">All products are sufficiently stocked.</span>}
           <div className="flex flex-wrap gap-2">
             {low.data?.data.map((p) => <button key={p.id} className="btn btn-sm btn-outline btn-warning text-base-content" onClick={() => setAdjusting(p)}>{p.name}: <strong>{p.stock_qty}</strong> left</button>)}
           </div>

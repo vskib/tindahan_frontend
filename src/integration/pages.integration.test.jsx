@@ -88,7 +88,7 @@ describe('end to end through the real backend', () => {
     await user.type(screen.getByLabelText(/cash received/i), '100');
     expect(screen.getByTestId('change')).toHaveTextContent('₱48.50');
     await user.click(screen.getByRole('button', { name: /complete sale/i }));
-    expect(await screen.findByText('Sale complete ✔')).toBeInTheDocument();
+    expect(await screen.findByText('Sale complete')).toBeInTheDocument();
     const receipt = screen.getByTestId('receipt');
     txn = /TXN-\d{8}-\d{6}/.exec(receipt.textContent)[0];
     expect(receipt).toHaveTextContent('Test Tindahan');

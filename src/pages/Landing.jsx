@@ -208,7 +208,7 @@ export default function Landing() {
             <a href="#features" onClick={(event) => scrollToSection(event, 'features')}>Features</a>
             <a href="#how-it-works" onClick={(event) => scrollToSection(event, 'how-it-works')}>How It Works</a>
             <a href="#why-tindaflow" onClick={(event) => scrollToSection(event, 'why-tindaflow')}>Why TindaFlow</a>
-            <a href="#reviews" onClick={(event) => scrollToSection(event, 'reviews')}>Reviews</a>
+            <a href="#reviews" onClick={(event) => scrollToSection(event, 'reviews')}>Store workflow</a>
           </nav>
           <div className="tf-nav-actions">
             <button className="tf-nav-guide" type="button" onClick={downloadUserGuide} disabled={isGeneratingGuide}>
@@ -244,27 +244,27 @@ export default function Landing() {
           <div className="tf-dashboard-card tf-float">
             <div className="tf-dashboard-top">
               <div className="tf-mini-brand"><img src="/logo.webp" alt="" /><span>TindaFlow <small>STORE OVERVIEW</small></span></div>
-              <span className="tf-live-dot">LIVE</span>
+              <span className="tf-preview-dot">PREVIEW</span>
             </div>
-            <div className="tf-dashboard-heading"><span>Magandang araw!</span><strong>Today's overview</strong></div>
+            <div className="tf-dashboard-heading"><span>Interface preview</span><strong>Today's overview</strong></div>
             <div className="tf-dashboard-sales">
               <span className="tf-sales-icon"><Banknote size={19} aria-hidden="true" /></span>
-              <span><small>Benta ngayong araw</small><strong>₱3,450.00</strong></span>
-              <span className="tf-growth"><TrendingUp size={14} aria-hidden="true" /> Today</span>
+              <span><small>Benta at sukli</small><strong>Checkout workspace</strong></span>
+              <span className="tf-growth"><TrendingUp size={14} aria-hidden="true" /> Quick flow</span>
             </div>
             <div className="tf-dashboard-stats">
-              <div><span className="tf-stat-icon tf-stat-green"><ChartNoAxesCombined size={16} aria-hidden="true" /></span><small>Tantyang Tubo</small><strong>₱820.00</strong></div>
-              <div><span className="tf-stat-icon tf-stat-gold"><WalletCards size={16} aria-hidden="true" /></span><small>Utang</small><strong>₱150.00</strong></div>
+              <div><span className="tf-stat-icon tf-stat-green"><ChartNoAxesCombined size={16} aria-hidden="true" /></span><small>Sales summary</small><strong>Actual store data</strong></div>
+              <div><span className="tf-stat-icon tf-stat-gold"><WalletCards size={16} aria-hidden="true" /></span><small>Utang</small><strong>Customer balances</strong></div>
             </div>
             <div className="tf-chart">
-              <span><small>Benta sa linggong ito</small><strong>Sales overview</strong></span>
+              <span><small>Inventory and sales</small><strong>Operational overview</strong></span>
               <div className="tf-chart-bars" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></div>
             </div>
           </div>
-          <div className="tf-float-note tf-cart-note"><span className="tf-note-icon"><Plus size={15} aria-hidden="true" /></span><span><strong>Alaska Evap added</strong><small>+₱40.00 to cart</small></span></div>
-          <div className="tf-float-note tf-utang-note"><span className="tf-note-icon tf-note-amber"><Users size={15} aria-hidden="true" /></span><span><strong>Aling Nena</strong><small>Utang · ₱150.00</small></span></div>
-          <span className="tf-art-spark tf-art-spark-one" aria-hidden="true">✦</span>
-          <span className="tf-art-spark tf-art-spark-two" aria-hidden="true">✳</span>
+          <div className="tf-float-note tf-cart-note"><span className="tf-note-icon"><Plus size={15} aria-hidden="true" /></span><span><strong>Product added</strong><small>Cart updated</small></span></div>
+          <div className="tf-float-note tf-utang-note"><span className="tf-note-icon tf-note-amber"><Users size={15} aria-hidden="true" /></span><span><strong>Customer credit</strong><small>Balance in view</small></span></div>
+          <span className="tf-art-spark tf-art-spark-one" aria-hidden="true"><Sparkles size={16} /></span>
+          <span className="tf-art-spark tf-art-spark-two" aria-hidden="true"><Store size={16} /></span>
         </div>
       </section>
 
