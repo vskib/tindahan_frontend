@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Plus, WalletCards } from 'lucide-react';
+import { Plus, Trash2, WalletCards } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { isAmbiguous } from '../lib/checkout.js';
 import { useFetch } from '../lib/hooks.js';
@@ -51,6 +51,9 @@ export default function Utang() {
   const customers = useFetch(() => api('/api/customers'), []);
   const [selectedId, setSelectedId] = useState('');
   const [showNew, setShowNew] = useState(false);
+  const [showRemove, setShowRemove] = useState(false);
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [removeError, setRemoveError] = useState(null);
   const [paying, setPaying] = useState(null);
   const [amount, setAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
@@ -94,6 +97,17 @@ export default function Utang() {
       customers.reload();
     } catch (e) { setPaymentError(e.message); setPaymentUnknown(isAmbiguous(e)); }
     finally { setPaymentBusy(false); }
+  };
+  const removePaidCustomer = async () => {
+    if (!selected) return;
+    setRemoveBusy(true); setRemoveError(null);
+    try {
+      await api(`/api/customers/${selected.id}`, { method: 'DELETE' });
+      setShowRemove(false);
+      setSelectedId('');
+      customers.reload();
+    } catch (e) { setRemoveError(e.message); }
+    finally { setRemoveBusy(false); }
   };
   const sales = detail.data?.data.sales ?? [];
   return (
@@ -142,8 +156,16 @@ export default function Utang() {
                       <p className="mb-0 text-sm text-base-content/60">{selected.nickname_address || 'No nickname or address'}</p>
                       <p className="mb-0 mt-1 text-xs text-base-content/60">Utang limit: {selected.credit_limit_centavos == null ? 'No limit' : pesos(selected.credit_limit_centavos)}</p>
                     </div>
-                    <div className="text-right"><div className="text-xs text-base-content/60">Outstanding Utang</div>
-                      <strong className="text-2xl tabular-nums">{pesos(detail.data.data.customer.outstanding_centavos)}</strong></div>
+                    <div className="flex items-start gap-3">
+                      <div className="text-right"><div className="text-xs text-base-content/60">Outstanding Utang</div>
+                        <strong className="text-2xl tabular-nums">{pesos(detail.data.data.customer.outstanding_centavos)}</strong></div>
+                      {detail.data.data.customer.outstanding_centavos === 0 && (
+                        <button className="btn btn-sm btn-outline btn-error" onClick={() => { setRemoveError(null); setShowRemove(true); }}
+                          aria-label={`Remove ${selected.name} from Utang list`}>
+                          <Trash2 className="size-4" aria-hidden="true" />Remove
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
                 <div className="card border border-base-300 bg-base-100">
@@ -183,6 +205,14 @@ export default function Utang() {
         </div>
       )}
       {showNew && <NewCustomerModal onClose={() => setShowNew(false)} onSaved={createCustomer} />}
+      {showRemove && selected && (
+        <Modal title="Remove customer from Utang list" onClose={() => !removeBusy && setShowRemove(false)}
+          footer={<><button className="btn btn-outline btn-secondary" onClick={() => setShowRemove(false)} disabled={removeBusy}>Cancel</button>
+            <button className="btn btn-error" onClick={removePaidCustomer} disabled={removeBusy}>{removeBusy && <Spin />}Remove customer</button></>}>
+          <p>Remove <strong>{selected.name}</strong> from the active Utang list? Their sales and payment history will be kept. You can add them again if they owe you in the future.</p>
+          {removeError && <div role="alert" className="alert alert-error">{removeError}</div>}
+        </Modal>
+      )}
       {paying && (
         <Modal title={`Record payment · ${selected?.name ?? ''}`} onClose={() => !paymentBusy && !paymentUnknown && setPaying(null)}
           dismissible={!paymentUnknown}

@@ -47,4 +47,29 @@ describe('Customer credit (Utang)', () => {
       }) }),
     ));
   });
+
+  it('lets the user remove a fully paid customer from the active Utang list', async () => {
+    apiMock.mockImplementation((path, options = {}) => {
+      if (path === '/api/customers') return Promise.resolve({ data: [{
+        id: 'customer-1', name: 'Aling Nena', nickname_address: '',
+        credit_limit_centavos: null, outstanding_centavos: 0,
+      }] });
+      if (path === '/api/customers/customer-1/credit') return Promise.resolve({ data: {
+        customer: { id: 'customer-1', name: 'Aling Nena', nickname_address: '', outstanding_centavos: 0 },
+        sales: [],
+      } });
+      if (path === '/api/customers/customer-1' && options.method === 'DELETE') {
+        return Promise.resolve({ data: { id: 'customer-1', is_active: false } });
+      }
+      throw new Error(`Unexpected Utang request: ${path}`);
+    });
+    const user = userEvent.setup();
+    render(<Utang />);
+    await user.click(await screen.findByRole('button', { name: 'Remove Aling Nena from Utang list' }));
+    await user.click(screen.getByRole('button', { name: 'Remove customer' }));
+    await waitFor(() => expect(apiMock).toHaveBeenCalledWith(
+      '/api/customers/customer-1',
+      { method: 'DELETE' },
+    ));
+  });
 });
