@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight, ArrowUpRight, Banknote, Boxes, ChartNoAxesCombined, Check,
-  ClipboardList, CreditCard, FileDown, PackageCheck, Plus, ScanBarcode, ShoppingCart,
-  Smartphone, Sparkles, Store, TrendingUp, Users, WalletCards,
+  ClipboardList, CreditCard, FileDown, Fish, Milk, PackageCheck, Plus, ScanBarcode, ShoppingCart,
+  Smartphone, Store, TrendingUp, Users, WalletCards,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Loading } from '../components/Ui.jsx';
@@ -208,7 +208,7 @@ export default function Landing() {
             <a href="#features" onClick={(event) => scrollToSection(event, 'features')}>Features</a>
             <a href="#how-it-works" onClick={(event) => scrollToSection(event, 'how-it-works')}>How It Works</a>
             <a href="#why-tindaflow" onClick={(event) => scrollToSection(event, 'why-tindaflow')}>Why TindaFlow</a>
-            <a href="#reviews" onClick={(event) => scrollToSection(event, 'reviews')}>Store workflow</a>
+            <a href="#store-workflow" onClick={(event) => scrollToSection(event, 'store-workflow')}>Store workflow</a>
           </nav>
           <div className="tf-nav-actions">
             <button className="tf-nav-guide" type="button" onClick={downloadUserGuide} disabled={isGeneratingGuide}>
@@ -221,7 +221,7 @@ export default function Landing() {
 
       <section className="tf-hero tf-container">
         <div className="tf-hero-copy">
-          <div className="tf-hero-badge"><Sparkles size={15} aria-hidden="true" /> Ang modernong POS para sa iyong sari-sari store</div>
+          <div className="tf-hero-badge"><Store size={15} aria-hidden="true" /> Ang modernong POS para sa iyong sari-sari store</div>
           <h1>Palaguin ang Benta.<br /><span>Pasimplehin ang Tindahan.</span></h1>
           <p className="tf-hero-lede">The smart, fast, and easy POS &amp; inventory app made for Filipino tindahans. Manage sales, track utang, count stock, and see your daily tubo in real time.</p>
           <div className="tf-hero-actions">
@@ -256,15 +256,14 @@ export default function Landing() {
               <div><span className="tf-stat-icon tf-stat-green"><ChartNoAxesCombined size={16} aria-hidden="true" /></span><small>Sales summary</small><strong>Actual store data</strong></div>
               <div><span className="tf-stat-icon tf-stat-gold"><WalletCards size={16} aria-hidden="true" /></span><small>Utang</small><strong>Customer balances</strong></div>
             </div>
-            <div className="tf-chart">
-              <span><small>Inventory and sales</small><strong>Operational overview</strong></span>
-              <div className="tf-chart-bars" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></div>
-            </div>
+              <div className="tf-preview-modules" aria-label="Store tools">
+                <span><ShoppingCart size={15} aria-hidden="true" />Checkout</span>
+                <span><Boxes size={15} aria-hidden="true" />Inventory</span>
+                <span><ClipboardList size={15} aria-hidden="true" />Sales history</span>
+              </div>
           </div>
           <div className="tf-float-note tf-cart-note"><span className="tf-note-icon"><Plus size={15} aria-hidden="true" /></span><span><strong>Product added</strong><small>Cart updated</small></span></div>
           <div className="tf-float-note tf-utang-note"><span className="tf-note-icon tf-note-amber"><Users size={15} aria-hidden="true" /></span><span><strong>Customer credit</strong><small>Balance in view</small></span></div>
-          <span className="tf-art-spark tf-art-spark-one" aria-hidden="true"><Sparkles size={16} /></span>
-          <span className="tf-art-spark tf-art-spark-two" aria-hidden="true"><Store size={16} /></span>
         </div>
       </section>
 
@@ -323,7 +322,7 @@ export default function Landing() {
             <div className="tf-demo-products">
               {products.map((product) => (
                 <button className="tf-demo-product" type="button" key={product.id} onClick={() => addToDemoCart(product.id)} aria-label={`Add ${product.name}, ${formatPeso(product.price)}`}>
-                  <span className="tf-demo-product-icon">{product.id === 'alaska' ? <Store size={19} aria-hidden="true" /> : product.id === 'birch-tree' ? <Sparkles size={19} aria-hidden="true" /> : <Boxes size={19} aria-hidden="true" />}</span>
+                  <span className="tf-demo-product-icon">{product.id === 'alaska' ? <Milk size={19} aria-hidden="true" /> : product.id === 'birch-tree' ? <Milk size={19} aria-hidden="true" /> : <Fish size={19} aria-hidden="true" />}</span>
                   <span><strong>{product.name}</strong><small>{product.category}</small></span>
                   <b>{formatPeso(product.price)}</b>
                   <span className="tf-demo-add"><Plus size={15} aria-hidden="true" /></span>
@@ -341,7 +340,6 @@ export default function Landing() {
               <div className="tf-demo-change" aria-live="polite"><span>Sukli</span><strong>{formatPeso(change)}</strong></div>
               <button className="tf-demo-complete" type="button" disabled={!canCompleteSale} onClick={completeDemoSale}>Complete Sale <ArrowRight size={16} aria-hidden="true" /></button>
               {saleComplete && <div className="tf-demo-success" role="status">
-                {Array.from({ length: 8 }, (_, index) => <i key={index} />)}
                 <Check size={17} aria-hidden="true" /> Demo sale complete. Salamat!
               </div>}
             </div>
@@ -363,7 +361,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="tf-reviews-section tf-section" id="reviews">
+      <section className="tf-reviews-section tf-section" id="store-workflow">
         <div className="tf-container tf-reviews-layout">
           <div className="tf-reviews-copy tf-reveal">
             <span className="tf-kicker">WHAT MATTERS AT THE COUNTER</span>
@@ -410,7 +408,7 @@ export default function Landing() {
       <section className="tf-final-cta">
         <div className="tf-final-glow" aria-hidden="true" />
         <div className="tf-final-content tf-reveal">
-          <span className="tf-final-mark"><Sparkles size={18} aria-hidden="true" /> SIMPLENG SIMULA, MAS MAAYOS NA ARAW</span>
+          <span className="tf-final-mark"><Store size={18} aria-hidden="true" /> SIMPLENG SIMULA, MAS MAAYOS NA ARAW</span>
           <h2>Ready na ang TindaFlow<br />para sa iyong tindahan?</h2>
           <p>Bring your sales, stock, and suki list into one smoother flow.</p>
           <Link className="tf-button tf-button-light" to="/login">Magsimula na <ArrowRight size={18} aria-hidden="true" /></Link>
@@ -424,7 +422,7 @@ export default function Landing() {
             <p>Gawa para sa mga Suki at Tindera.</p>
           </div>
           <div className="tf-footer-links">
-            <div><strong>Explore</strong><a href="#features" onClick={(event) => scrollToSection(event, 'features')}>Features</a><a href="#how-it-works" onClick={(event) => scrollToSection(event, 'how-it-works')}>How it works</a><a href="#why-tindaflow" onClick={(event) => scrollToSection(event, 'why-tindaflow')}>Why TindaFlow</a></div>
+            <div><strong>Explore</strong><a href="#features" onClick={(event) => scrollToSection(event, 'features')}>Features</a><a href="#how-it-works" onClick={(event) => scrollToSection(event, 'how-it-works')}>How it works</a><a href="#why-tindaflow" onClick={(event) => scrollToSection(event, 'why-tindaflow')}>Why TindaFlow</a><a href="#store-workflow" onClick={(event) => scrollToSection(event, 'store-workflow')}>Store workflow</a></div>
               <div><strong>Get started</strong><a href="#guide" onClick={(event) => scrollToSection(event, 'guide')}>User guide</a><Link to="/login">Sign in</Link><a href="#home" onClick={(event) => scrollToSection(event, 'home')}>Back to top <ArrowUpRight size={13} aria-hidden="true" /></a></div>
           </div>
         </div>

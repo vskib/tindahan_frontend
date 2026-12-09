@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Package, Plus, Search, Tags } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useDebounced, useFetch } from '../lib/hooks.js';
@@ -234,31 +235,40 @@ export default function Products() {
   };
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="mb-0 text-2xl font-bold">Products</h1>
+      <div className="products-heading">
+        <div><h1>Products</h1><p>Manage your catalog, pricing, and product availability.</p></div>
         {isOwner && <div className="flex gap-2">
-          <button className="btn btn-outline btn-primary" onClick={() => { setCategoryError(null); setCategoryModal(true); }}>Manage categories</button>
-          <button className="btn btn-primary" onClick={() => setEditing('new')}>+ Add product</button>
+          <button className="btn btn-outline" onClick={() => { setCategoryError(null); setCategoryModal(true); }}><Tags className="size-4" aria-hidden="true" />Manage categories</button>
+          <button className="btn btn-primary" onClick={() => setEditing('new')}><Plus className="size-4" aria-hidden="true" />Add product</button>
         </div>}
       </div>
-      <div className="grid grid-cols-12 gap-2 mb-3">
-        <div className="col-span-12 md:col-span-6"><input className="input input-bordered w-full" placeholder="Search by name, barcode, or category…" aria-label="Search products" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></div>
-        <div className="col-span-12 md:col-span-3"><select className="select select-bordered w-full" aria-label="Filter by category" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
+      <div className="products-toolbar">
+        {isOwner && <div className="products-status-tabs" role="group" aria-label="Filter product status">
+          {[['all', 'All products'], ['active', 'Active'], ['archived', 'Archived']].map(([value, label]) => (
+            <button type="button" key={value} className={status === value ? 'is-active' : ''} aria-pressed={status === value}
+              onClick={() => { setStatus(value); setPage(1); }}>{label}</button>
+          ))}
+        </div>}
+        <div className="products-filter-row">
+          <label className="products-search">
+            <Search className="size-4" aria-hidden="true" />
+            <input placeholder="Search products" aria-label="Search products by name, barcode, or category" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+          </label>
+          <select className="select select-bordered" aria-label="Filter by category" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
           <option value="">All categories</option>{categoryOptions.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select></div>
-        {isOwner && <div className="col-span-12 md:col-span-3"><select className="select select-bordered w-full" aria-label="Show" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-          <option value="active">Active products</option><option value="archived">Archived products</option><option value="all">All products</option></select></div>}
       </div>
       <ErrorAlert error={list.error} onRetry={list.reload} />
-      <div className="card border border-base-300 bg-base-100 shadow-sm">
+      <div className="products-table-panel">
+        <div className="products-table-meta"><span>{q ? `Search results for “${q}”` : status === 'archived' ? 'Archived products' : status === 'all' ? 'All products' : 'Active products'}</span><span>{list.data ? `${rows.length ? (page - 1) * pageSize + 1 : 0}–${Math.min(page * pageSize, list.data.total)} of ${list.data.total}` : 'Loading products'}</span></div>
         <div className="overflow-x-auto">
-          <table className="table mb-0">
+          <table className="table products-table mb-0">
             <thead><tr><th>Product</th><th>Category</th><th>Barcode / SKU</th><th>Sale type</th><th className="text-right">Sale price</th>{isOwner && <th className="text-right">Cost</th>}<th className="text-right">In stock</th>{isOwner && <th>Status</th>}{isOwner && <th />}</tr></thead>
             <tbody>
               {rows.map((p) => (
                 <tr key={p.id} className={p.is_active ? '' : 'text-base-content/50'}>
                   <td><div className="flex items-center gap-2">
-                    {p.image_path && <img src={productImageUrl(p.image_path)} alt="" className="h-10 w-10 rounded bg-slate-50 p-1 object-contain" />}
-                    <span>{p.name}</span>
+                    <span className="products-thumb">{p.image_path ? <img src={productImageUrl(p.image_path)} alt="" /> : <Package className="size-4" aria-hidden="true" />}</span>
+                    <span className="products-name">{p.name}</span>
                   </div></td><td>{p.category || '—'}</td><td>{p.barcode ?? '—'}</td>
                   <td>{p.sale_mode === 'bundle' ? 'Bundle' : 'Individual'}</td>
                   <td className="money">{p.sale_mode === 'bundle'
