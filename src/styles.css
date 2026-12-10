@@ -222,6 +222,10 @@
 .app-shell .table tbody td { border-color: #f1f5f9; }
 .app-shell .app-mobile-nav { border-color: #e2e8f0 !important; }
 .app-shell .app-mobile-link[aria-current="page"] { color: #166534 !important; }
+.app-more-backdrop { background: rgb(15 23 42 / .22); backdrop-filter: blur(1px); }
+.app-more-menu { border-bottom-left-radius: 1rem; border-bottom-right-radius: 1rem; }
+.app-more-link { min-height: 48px; }
+.app-account-link { min-height: 40px; }
 .app-shell .product-tile {
   overflow: hidden;
   border-color: #e2e8f0;
@@ -702,6 +706,20 @@
   .app-mobile-nav { display: none; }
 }
 @media (max-width: 760px) {
+  .dashboard-quick-links {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .dashboard-quick-links .card {
+    width: 100%;
+    min-width: 0;
+  }
+  .app-mobile-nav {
+    min-height: 64px;
+  }
+  .app-mobile-link {
+    min-height: 64px;
+  }
   .products-heading { align-items: flex-start; flex-direction: column; }
   .products-heading > div:last-child { width: 100%; }
   .products-heading > div:last-child .btn { flex: 1; }

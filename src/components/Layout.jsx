@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ArrowUpRight, Boxes, ChartNoAxesCombined, CircleUserRound, LayoutDashboard, Package, ShoppingCart, Store, WalletCards } from 'lucide-react';
+import { Boxes, ChartNoAxesCombined, CircleUserRound, Ellipsis, LayoutDashboard, Package, ShoppingCart, Store, WalletCards } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 export const navItemsFor = (role) => {
@@ -31,11 +32,22 @@ function NavIcon({ name }) {
 }
 
 export default function Layout() {
-  const { profile, logout } = useAuth();
+  const { profile } = useAuth();
   const location = useLocation();
+  const [moreOpen, setMoreOpen] = useState(false);
   const navItems = navItemsFor(profile.role);
   const activeItem = navItems.find((item) => item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`));
   const firstName = profile.full_name?.trim().split(/\s+/)[0] || 'there';
+  const primaryPaths = profile.role === 'owner'
+    ? ['/', '/pos', '/utang']
+    : ['/pos', '/utang', '/products'];
+  const primaryItems = primaryPaths.map((to) => navItems.find((item) => item.to === to)).filter(Boolean);
+  const moreItems = navItems.filter((item) => !primaryPaths.includes(item.to));
+  const moreActive = moreItems.some((item) => item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`));
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [location.pathname]);
 
   return (
     <div className="app-shell min-h-screen xl:grid xl:grid-cols-[248px_minmax(0,1fr)] xl:grid-rows-[58px_minmax(0,1fr)]">
@@ -51,8 +63,10 @@ export default function Layout() {
             <span className="hidden max-w-56 items-center gap-2 truncate rounded-md border border-white/15 px-2.5 py-1.5 text-xs sm:flex">
               <Store className="size-3.5 shrink-0" aria-hidden="true" />{profile.store_name}
             </span>
-            <span className="hidden max-w-36 truncate text-xs text-white/70 md:inline">{profile.full_name}</span>
-            <button className="app-signout btn btn-ghost btn-sm" onClick={logout}>Sign out <ArrowUpRight className="size-4" aria-hidden="true" /></button>
+            <NavLink to="/account" className="app-account-link flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 text-xs text-white/90 transition hover:bg-white/10" aria-label={`Open account for ${profile.full_name}`}>
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-white">{firstName.slice(0, 1).toUpperCase()}</span>
+              <span className="hidden max-w-36 truncate md:inline">{profile.full_name}</span>
+            </NavLink>
           </div>
         </div>
       </header>
@@ -76,9 +90,24 @@ export default function Layout() {
       <div className="app-content min-w-0 xl:col-start-2 xl:row-start-2">
         <main className="app-main mx-auto w-full max-w-screen-2xl px-4 pb-24 pt-5 sm:px-6 sm:pt-6 xl:px-8 xl:pb-8"><Outlet /></main>
       </div>
+      {moreOpen && (
+        <div className="app-more-backdrop fixed inset-0 z-30 xl:hidden" aria-hidden="true" onClick={() => setMoreOpen(false)} />
+      )}
+      {moreOpen && (
+        <nav className="app-more-menu fixed bottom-[calc(64px+env(safe-area-inset-bottom))] left-3 right-3 z-50 rounded-xl border border-base-300 bg-base-100 p-2 shadow-xl xl:hidden" aria-label="More navigation">
+          <div className="grid grid-cols-2 gap-1">
+            {moreItems.map((item) => (
+              <NavLink key={item.to} to={item.to} end={item.end} onClick={() => setMoreOpen(false)} className={({ isActive }) => `app-more-link flex items-center gap-3 rounded-lg px-3 py-3 text-sm ${isActive ? 'bg-primary/10 font-semibold text-primary' : 'text-base-content/75'}`}>
+                <NavIcon name={item.icon} />
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+      )}
       <nav className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-base-300 bg-base-100/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur xl:hidden" aria-label="Main navigation">
         <div className="mx-auto flex max-w-3xl items-stretch justify-around">
-          {navItems.map((item) => (
+          {primaryItems.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} aria-label={item.label} className={({ isActive }) => `app-mobile-link flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-medium leading-tight transition${isActive ? ' text-primary' : ' text-base-content/65 hover:text-base-content'}`}>
               {({ isActive }) => (
                 <>
@@ -88,6 +117,10 @@ export default function Layout() {
               )}
             </NavLink>
           ))}
+          <button type="button" className={`app-mobile-link flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-medium leading-tight transition ${moreOpen || moreActive ? 'text-primary' : 'text-base-content/65'}`} aria-label="More navigation" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
+            <Ellipsis className="size-5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+            <span className={moreOpen || moreActive ? 'font-bold' : ''}>More</span>
+          </button>
         </div>
       </nav>
     </div>

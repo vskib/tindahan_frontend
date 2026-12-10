@@ -267,7 +267,7 @@ export default function Dashboard() {
               detail={<><span className="block tabular-nums">Profit: {x.today_estimated_gross_profit_centavos == null ? 'Add costs to estimate' : pesos(x.today_estimated_gross_profit_centavos)}</span>
                 <span className="block tabular-nums">Cash {pesos(x.today_payment_totals?.cash ?? 0)} · E-wallet {pesos(x.today_payment_totals?.ewallet ?? 0)} · Utang {pesos(x.today_payment_totals?.utang ?? 0)}</span></>} />
           </div>
-          <div className="mb-4 flex flex-wrap gap-3">
+          <div className="dashboard-quick-links mb-4 flex flex-wrap gap-3">
             <QuickLink to="/pos" icon={<ShoppingCart className="size-5" aria-hidden="true" />} title="New sale" detail="Open checkout" primary />
             <QuickLink to="/utang" icon={<WalletCards className="size-5" aria-hidden="true" />} title="Credit (Utang)" detail="Customer balances" />
             <QuickLink to="/products" icon={<Package className="size-5" aria-hidden="true" />} title="Products" detail="View product list" />
