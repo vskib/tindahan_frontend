@@ -65,7 +65,7 @@ export default function Layout() {
             <span className="hidden max-w-56 items-center gap-2 truncate rounded-md border border-white/15 px-2.5 py-1.5 text-xs sm:flex">
               <Store className="size-3.5 shrink-0" aria-hidden="true" />{profile.store_name}
             </span>
-            <NavLink to="/account" className="app-account-link flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 text-xs text-white/90 transition hover:bg-white/10" aria-label={`Open account for ${profile.full_name}`}>
+            <NavLink to="/account" className="app-account-link flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 text-xs text-white/90 transition hover:bg-white/10 xl:hidden" aria-label={`Open account for ${profile.full_name}`}>
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-white">{firstName.slice(0, 1).toUpperCase()}</span>
               <span className="hidden max-w-36 truncate md:inline">{profile.full_name}</span>
             </NavLink>
