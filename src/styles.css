@@ -36,7 +36,7 @@
   html { font-size: 16px; }
   body {
     @apply min-h-screen bg-base-200 text-base-content;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
 }
 
@@ -53,7 +53,7 @@
   .skeleton-table-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; align-items: center; }
   .cart-total { font-size: clamp(2rem, 2rem + .5vw, 2.5rem); font-weight: 700; line-height: 1.1; }
   .change-box { font-size: 1.5rem; font-weight: 700; }
-  .receipt { max-width: 320px; margin: 0 auto; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 13px; line-height: 1.45; }
+  .receipt { max-width: 320px; margin: 0 auto; font-family: "Courier New", Courier, monospace; font-size: 13px; line-height: 1.45; }
   .receipt table { width: 100%; }
   .receipt td { padding: 1px 0; vertical-align: top; }
   .receipt .sep { margin: 6px 0; border-top: 1px dashed #000; }
@@ -813,7 +813,7 @@
   overflow-x: clip;
   color: var(--tf-navy);
   background: #fff;
-  font-family: Inter, "Plus Jakarta Sans", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 .tf-page *, .tf-page *::before, .tf-page *::after { box-sizing: border-box; }
 .tf-container { width: min(100% - 3rem, 1200px); margin-inline: auto; }
