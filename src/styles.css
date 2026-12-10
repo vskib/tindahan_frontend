@@ -226,6 +226,10 @@
 .app-more-menu { border-bottom-left-radius: 1rem; border-bottom-right-radius: 1rem; }
 .app-more-link { min-height: 48px; }
 .app-account-link { min-height: 40px; }
+.app-sidebar-account[aria-current="page"] {
+  color: #166534 !important;
+  background: #dcfce7 !important;
+}
 .app-shell .product-tile {
   overflow: hidden;
   border-color: #e2e8f0;

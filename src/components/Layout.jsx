@@ -36,13 +36,15 @@ export default function Layout() {
   const location = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const navItems = navItemsFor(profile.role);
+  const sidebarNavItems = navItems.filter((item) => item.to !== '/account');
+  const accountActive = location.pathname === '/account';
   const activeItem = navItems.find((item) => item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`));
   const firstName = profile.full_name?.trim().split(/\s+/)[0] || 'there';
   const primaryPaths = profile.role === 'owner'
     ? ['/', '/pos', '/utang']
     : ['/pos', '/utang', '/products'];
   const primaryItems = primaryPaths.map((to) => navItems.find((item) => item.to === to)).filter(Boolean);
-  const moreItems = navItems.filter((item) => !primaryPaths.includes(item.to));
+  const moreItems = navItems.filter((item) => item.to !== '/account' && !primaryPaths.includes(item.to));
   const moreActive = moreItems.some((item) => item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`));
 
   useEffect(() => {
@@ -73,7 +75,7 @@ export default function Layout() {
       <aside className="app-sidebar hidden flex-col border-r border-base-300 bg-base-100 p-3 xl:sticky xl:top-0 xl:row-start-2 xl:flex xl:h-screen">
         <div className="mb-2 px-3 pt-2 text-[11px] font-bold tracking-widest text-base-content/50">WORKSPACE</div>
         <nav className="grid gap-1" aria-label="Main navigation">
-          {navItems.map((item) => (
+          {sidebarNavItems.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `app-nav-link flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition hover:bg-base-200${isActive ? ' bg-primary/10 font-semibold text-primary' : ' text-base-content/70'}`}>
               <NavIcon name={item.icon} />
               <span>{item.label}</span>
@@ -81,10 +83,10 @@ export default function Layout() {
           ))}
         </nav>
         <div className="mt-auto border-t border-base-300 pt-3">
-          <div className="mb-3 flex min-w-0 items-center gap-3">
+          <NavLink to="/account" className={`app-sidebar-account mb-3 flex min-w-0 items-center gap-3 rounded-lg px-2 py-2 transition ${accountActive ? 'bg-primary/10 text-primary' : 'text-base-content/80 hover:bg-base-200'}`} aria-label="My account">
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 font-bold text-primary">{firstName.slice(0, 1).toUpperCase()}</span>
             <span className="grid min-w-0 leading-tight"><strong className="truncate text-sm">{profile.full_name}</strong><small className="text-xs text-base-content/60">{profile.role === 'owner' ? 'Owner' : 'Cashier'}</small></span>
-          </div>
+          </NavLink>
         </div>
       </aside>
       <div className="app-content min-w-0 xl:col-start-2 xl:row-start-2">
