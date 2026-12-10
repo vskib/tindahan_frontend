@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Package, Plus, Search, Tags } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -8,6 +8,7 @@ import { MAX_PRODUCT_IMAGE_SIZE, PRODUCT_IMAGE_TYPES, productImageUrl, removePro
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { Empty, ErrorAlert, FieldError, Loading, Spin } from '../components/Ui.jsx';
+import { useHidBarcodeScanner } from '../components/BarcodeScanner.jsx';
 
 // Defined at module level on purpose: a component defined INSIDE another component gets a new identity on every
 // render, which makes React remount its inputs and drop keyboard focus after each keystroke.
@@ -22,7 +23,7 @@ const FIELD_MAP = {
   cost_centavos: 'cost', initial_stock: 'stock', category: 'category', image_path: 'image',
 };
 
-function ProductForm({ product, categoryOptions, onSaved, onClose }) {
+function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcode = '' }) {
   const isNew = !product;
   const initialSaleMode = product?.sale_mode ?? (product?.pack_size != null ? 'bundle' : 'individual');
   const [f, setF] = useState({
@@ -40,6 +41,9 @@ function ProductForm({ product, categoryOptions, onSaved, onClose }) {
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState(null);
+  useEffect(() => {
+    if (initialBarcode) setF((current) => ({ ...current, barcode: initialBarcode }));
+  }, [initialBarcode]);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
   const intOk = (s) => /^\d{1,7}$/.test(s.trim());
 
@@ -178,6 +182,8 @@ export default function Products() {
   const list = useFetch(() => api(`/api/products?page=${page}&pageSize=${pageSize}&status=${status}&category=${encodeURIComponent(category)}&search=${encodeURIComponent(q)}`), [page, status, category, q]);
   const categories = useFetch(() => api('/api/product-categories'), [isOwner]);
   const [editing, setEditing] = useState(null);   // null | 'new' | product
+  const [scannerBarcode, setScannerBarcode] = useState('');
+  const [scannerStatus, setScannerStatus] = useState({ kind: 'ready', text: 'Ready' });
   const [archiving, setArchiving] = useState(null);
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
@@ -198,6 +204,28 @@ export default function Products() {
     ...categoryRows.map((item) => [item.name, item]),
     ...rows.map((p) => p.category ? [p.category, { id: `product:${p.category}`, name: p.category }] : null).filter(Boolean),
   ])].map(([, item]) => item);
+
+  useHidBarcodeScanner({
+    enabled: !archiving,
+    onScan: async (barcode) => {
+      setScannerStatus({ kind: 'processing', text: 'Processing' });
+      if (editing === 'new') {
+        setScannerBarcode(barcode);
+        setScannerStatus({ kind: 'success', text: 'Barcode captured' });
+        return;
+      }
+      setSearch(barcode);
+      setPage(1);
+      try {
+        const { data: product } = await api(`/api/products/by-barcode?barcode=${encodeURIComponent(barcode)}`);
+        setActionError(`Barcode found: ${product.name}`);
+        setScannerStatus({ kind: 'success', text: `Success: ${product.name}` });
+      } catch (err) {
+        setActionError(err.status === 404 ? `No active product found for barcode ${barcode}.` : err.message);
+        setScannerStatus({ kind: 'not-found', text: err.status === 404 ? 'Not Found' : 'Processing' });
+      }
+    },
+  });
 
   const addCategory = async (event) => {
     event.preventDefault();
@@ -239,7 +267,7 @@ export default function Products() {
         <div><h1>Products</h1><p>Manage your catalog, pricing, and product availability.</p></div>
         {isOwner && <div className="flex gap-2">
           <button className="btn btn-outline" onClick={() => { setCategoryError(null); setCategoryModal(true); }}><Tags className="size-4" aria-hidden="true" />Manage categories</button>
-          <button className="btn btn-primary" onClick={() => setEditing('new')}><Plus className="size-4" aria-hidden="true" />Add product</button>
+          <button className="btn btn-primary" onClick={() => { setScannerBarcode(''); setScannerStatus({ kind: 'ready', text: 'Ready' }); setEditing('new'); }}><Plus className="size-4" aria-hidden="true" />Add product</button>
         </div>}
       </div>
       <div className="products-toolbar">
@@ -255,7 +283,14 @@ export default function Products() {
             <input placeholder="Search products" aria-label="Search products by name, barcode, or category" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
           </label>
           <select className="select select-bordered" aria-label="Filter by category" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
-          <option value="">All categories</option>{categoryOptions.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select></div>
+          <option value="">All categories</option>{categoryOptions.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select>
+          <span className={`badge h-12 ${
+            scannerStatus.kind === 'success' ? 'badge-success'
+              : scannerStatus.kind === 'not-found' ? 'badge-warning'
+                : scannerStatus.kind === 'processing' ? 'badge-info'
+                  : 'badge-neutral'
+          }`} role="status" aria-live="polite">{scannerStatus.text}</span>
+        </div>
       </div>
       <ErrorAlert error={list.error} onRetry={list.reload} />
       <div className="products-table-panel">
@@ -290,7 +325,9 @@ export default function Products() {
         {list.data && rows.length === 0 && <Empty>{q ? 'No products match your search.' : 'No products yet.'}</Empty>}
         <div className="border-t border-base-300 px-4 py-3"><Pagination page={page} pageSize={pageSize} total={list.data?.total ?? 0} onPage={setPage} /></div>
       </div>
-      {editing && <ProductForm product={editing === 'new' ? null : editing} categoryOptions={categoryOptions} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload(); categories.reload(); }} />}
+      {editing && <ProductForm product={editing === 'new' ? null : editing} categoryOptions={categoryOptions}
+        initialBarcode={editing === 'new' ? scannerBarcode : ''}
+        onClose={() => { setEditing(null); setScannerBarcode(''); }} onSaved={() => { setEditing(null); setScannerBarcode(''); list.reload(); categories.reload(); }} />}
       {categoryModal && (
         <Modal title="Manage categories" onClose={() => setCategoryModal(false)}
           footer={<button className="btn btn-outline btn-secondary" onClick={() => setCategoryModal(false)}>Close</button>}>

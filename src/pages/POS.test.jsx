@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
-const { useFetchMock } = vi.hoisted(() => ({ useFetchMock: vi.fn() }));
+const { useFetchMock, apiMock } = vi.hoisted(() => ({ useFetchMock: vi.fn(), apiMock: vi.fn() }));
 vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: () => ({ profile: { id: 'test-user' } }) }));
 vi.mock('../lib/hooks.js', () => ({
   useDebounced: (value) => value,
   useFetch: useFetchMock,
 }));
+vi.mock('../lib/api.js', () => ({ api: apiMock }));
 
 import POS from './POS.jsx';
 
@@ -14,6 +15,7 @@ describe('POS product cards', () => {
   beforeEach(() => {
     window.localStorage.clear();
     useFetchMock.mockReset();
+    apiMock.mockReset();
   });
 
   it('shows product name, category, price, and stock together when a barcode is also present', () => {
@@ -58,5 +60,34 @@ describe('POS product cards', () => {
     );
     expect(screen.getByRole('button', { name: /Add .* to favorites/ })).toHaveClass('absolute', 'right-3.5', 'top-3.5', 'z-10');
     expect(document.querySelector('.pos-search-hint')).not.toBeInTheDocument();
+  });
+
+  it('captures a HID scan and adds the matched product to the cart', async () => {
+    const product = {
+      id: 'product-2',
+      name: 'Canned Milk',
+      barcode: '12345678',
+      category: 'Dairy',
+      price_centavos: 5500,
+      stock_qty: 5,
+      low_stock_threshold: 1,
+      sale_mode: 'individual',
+    };
+    const fetchStates = [
+      { data: { data: [product] }, loading: false, error: null, reload: vi.fn() },
+      { data: { data: [] }, loading: false, error: null, reload: vi.fn() },
+      { data: { data: [] }, loading: false, error: null, reload: vi.fn() },
+      { data: { data: null }, loading: false, error: null, reload: vi.fn() },
+    ];
+    useFetchMock.mockImplementation(() => fetchStates[(useFetchMock.mock.calls.length - 1) % fetchStates.length]);
+    apiMock.mockResolvedValue({ data: product });
+
+    render(<POS />);
+    for (const key of '12345678') fireEvent.keyDown(document, { key });
+    fireEvent.keyDown(document, { key: 'Enter' });
+
+    expect(await screen.findByRole('status')).toHaveTextContent(/Success: Canned Milk|Processing/);
+    expect(await screen.findByText('Canned Milk')).toBeInTheDocument();
+    expect(apiMock).toHaveBeenCalledWith('/api/products/by-barcode?barcode=12345678');
   });
 });

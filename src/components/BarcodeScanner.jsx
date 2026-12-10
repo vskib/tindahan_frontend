@@ -3,6 +3,57 @@ import { BrowserMultiFormatReader } from '@zxing/browser';
 import Modal from './Modal.jsx';
 import { Loading } from './Ui.jsx';
 
+export function useHidBarcodeScanner({ onScan, enabled = true, minLength = 4, duplicateWindow = 300 }) {
+  const onScanRef = useRef(onScan);
+  const bufferRef = useRef([]);
+  const inFlightRef = useRef(false);
+  const lastCodeRef = useRef({ code: '', time: 0 });
+  onScanRef.current = onScan;
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+
+    const onKeyDown = (event) => {
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+
+      if (event.key === 'Enter') {
+        const samples = bufferRef.current;
+        const code = samples.map((item) => item.key).join('').trim();
+        const isFastScan = samples.length >= minLength
+          && samples.every((item, index) => index === 0 || item.time - samples[index - 1].time <= 120);
+        bufferRef.current = [];
+        if (!isFastScan) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        if (!code || inFlightRef.current) return;
+        const now = Date.now();
+        if (lastCodeRef.current.code === code && now - lastCodeRef.current.time < duplicateWindow) return;
+        lastCodeRef.current = { code, time: now };
+        inFlightRef.current = true;
+        Promise.resolve(onScanRef.current(code))
+          .finally(() => { inFlightRef.current = false; })
+          .catch(() => {});
+        return;
+      }
+
+      if (event.key.length !== 1) return;
+      const now = Date.now();
+      const samples = bufferRef.current;
+      const previous = samples[samples.length - 1];
+      if (!previous || now - previous.time > 120) {
+        bufferRef.current = [{ key: event.key, time: now }];
+        return;
+      }
+      bufferRef.current = [...samples, { key: event.key, time: now }];
+      if (bufferRef.current.length >= 2) event.preventDefault();
+    };
+
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [enabled, minLength, duplicateWindow]);
+}
+
 const cameraError = (error) => {
   if (error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError') {
     return 'Camera access was denied. Allow camera access in your browser settings, then try again.';

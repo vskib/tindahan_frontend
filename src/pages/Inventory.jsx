@@ -7,6 +7,7 @@ import { pesos } from '../lib/money.js';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { Empty, ErrorAlert, Loading, Spin } from '../components/Ui.jsx';
+import { useHidBarcodeScanner } from '../components/BarcodeScanner.jsx';
 
 const ADJUST_REASONS = ['new_delivery', 'damaged', 'expired', 'stock_count_correction', 'other'];
 const LABEL = {
@@ -132,8 +133,22 @@ function StockTab() {
   const list = useFetch(() => api(`/api/products?page=${page}&pageSize=${pageSize}&search=${encodeURIComponent(q)}`), [page, q]);
   const [adjusting, setAdjusting] = useState(null);
   const [unpacking, setUnpacking] = useState(null);
+  const [scannerStatus, setScannerStatus] = useState({ kind: 'ready', text: 'Ready' });
   const done = () => { setAdjusting(null); setUnpacking(null); low.reload(); list.reload(); };
   const rows = list.data?.data ?? [];
+  const onBarcodeScan = async (barcode) => {
+    setScannerStatus({ kind: 'processing', text: 'Processing' });
+    setSearch(barcode);
+    setPage(1);
+    try {
+      const { data: product } = await api(`/api/products/by-barcode?barcode=${encodeURIComponent(barcode)}`);
+      setAdjusting(product);
+      setScannerStatus({ kind: 'success', text: `Success: ${product.name}` });
+    } catch (err) {
+      setScannerStatus({ kind: 'not-found', text: err.status === 404 ? 'Not Found' : 'Processing' });
+    }
+  };
+  useHidBarcodeScanner({ onScan: onBarcodeScan });
   return (
     <>
       <div className="inventory-kpis" aria-label="Inventory summary">
@@ -149,6 +164,15 @@ function StockTab() {
             {low.data?.data.map((p) => <button key={p.id} className="btn btn-sm btn-outline btn-warning text-base-content" onClick={() => setAdjusting(p)}>{p.name}: <strong>{p.stock_qty}</strong> left</button>)}
           </div>
         </div>
+      </div>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-sm text-base-content/60">Barcode scanner</span>
+        <span className={`badge ${
+          scannerStatus.kind === 'success' ? 'badge-success'
+            : scannerStatus.kind === 'not-found' ? 'badge-warning'
+              : scannerStatus.kind === 'processing' ? 'badge-info'
+                : 'badge-neutral'
+        }`} role="status" aria-live="polite">{scannerStatus.text}</span>
       </div>
       <input className="input input-bordered w-full mb-3" placeholder="Search products to adjust…" aria-label="Search products" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
       <ErrorAlert error={list.error} onRetry={list.reload} />

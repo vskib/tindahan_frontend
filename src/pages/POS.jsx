@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CreditCard, Minus, Package, Plus, Printer, ScanBarcode, Search, Star, WalletCards, X } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -9,9 +9,8 @@ import { pesos, parsePesos, centavosToInput } from '../lib/money.js';
 import { productImageUrl } from '../lib/productImages.js';
 import Receipt from '../components/Receipt.jsx';
 import Modal from '../components/Modal.jsx';
+import BarcodeScanner, { useHidBarcodeScanner } from '../components/BarcodeScanner.jsx';
 import { ErrorAlert, Loading, Empty, Spin } from '../components/Ui.jsx';
-
-const BarcodeScanner = lazy(() => import('../components/BarcodeScanner.jsx'));
 const QUICK_CASH = [2000, 5000, 10000, 50000, 100000];   // centavos: ₱20 ₱50 ₱100 ₱500 ₱1,000
 const CHECKOUT_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const readLocalJson = (key, fallback) => {
@@ -85,6 +84,8 @@ export default function POS() {
     : null);
   const [receipt, setReceipt] = useState(null);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerStatus, setScannerStatus] = useState({ kind: 'ready', text: 'Ready' });
+  const scannerStatusTimer = useRef(null);
   const attempt = useRef(restoredAttempt); // Persist the exact payload while the outcome is unknown.
   const inFlight = useRef(false);    // blocks double-clicks even before React re-renders
   const searchRef = useRef(null);
@@ -184,6 +185,17 @@ export default function POS() {
   };
 
   // Barcode scanners type the code and press Enter: look it up fresh instead of trusting the debounced list.
+  const setScannerFeedback = (kind, text, resetToReady = false) => {
+    if (scannerStatusTimer.current) window.clearTimeout(scannerStatusTimer.current);
+    setScannerStatus({ kind, text });
+    if (resetToReady) {
+      scannerStatusTimer.current = window.setTimeout(() => setScannerStatus({ kind: 'ready', text: 'Ready' }), 2500);
+    }
+  };
+  useEffect(() => () => {
+    if (scannerStatusTimer.current) window.clearTimeout(scannerStatusTimer.current);
+  }, []);
+
   const onSearchKey = async (e) => {
     if (e.key !== 'Enter' || !search.trim() || locked) return;
     e.preventDefault();
@@ -211,18 +223,33 @@ export default function POS() {
     } catch (err) { setMessage({ kind: 'danger', text: err.message }); }
   };
   const onBarcodeScan = async (barcode) => {
+    const code = barcode.trim();
+    if (!code || locked) return;
     setScannerOpen(false);
+    setScannerFeedback('processing', 'Processing');
     try {
-      const { data: product } = await api(`/api/products/by-barcode?barcode=${encodeURIComponent(barcode.trim())}`);
-      if (product?.stock_qty < 1) setMessage({ kind: 'warning', text: `${product.name} is out of stock.` });
-      else if (product) { add(product); setSearch(''); }
+      const { data: product } = await api(`/api/products/by-barcode?barcode=${encodeURIComponent(code)}`);
+      const unitsPerSale = product?.sale_mode === 'bundle' ? product.pack_size : 1;
+      const available = product ? Math.floor(product.stock_qty / unitsPerSale) : 0;
+      if (product && available < 1) {
+        setMessage({ kind: 'warning', text: product.sale_mode === 'bundle'
+          ? `Not enough ${product.name} in stock for one bundle of ${unitsPerSale} units.`
+          : `${product.name} is out of stock.` });
+        setScannerFeedback('not-found', 'Unavailable', true);
+      } else if (product) {
+        add(product);
+        setSearch('');
+        setScannerFeedback('success', `Success: ${product.name}`, true);
+      }
     } catch (err) {
       setMessage(err.status === 404
-        ? { kind: 'warning', text: `No active product found for barcode ${barcode}.` }
+        ? { kind: 'warning', text: `No active product found for barcode ${code}.` }
         : { kind: 'danger', text: err.message });
+      setScannerFeedback(err.status === 404 ? 'not-found' : 'processing', err.status === 404 ? 'Not Found' : 'Processing', err.status === 404);
     }
     searchRef.current?.focus();
   };
+  useHidBarcodeScanner({ onScan: onBarcodeScan, enabled: !locked });
 
   async function submit() {
     if (inFlight.current) return;
@@ -306,6 +333,12 @@ export default function POS() {
               onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} />
           </div>
           <div className="flex shrink-0 gap-2">
+            <span className={`badge h-12 min-h-12 ${
+              scannerStatus.kind === 'success' ? 'badge-success'
+                : scannerStatus.kind === 'not-found' ? 'badge-warning'
+                  : scannerStatus.kind === 'processing' ? 'badge-info'
+                    : 'badge-neutral'
+            }`} role="status" aria-live="polite">{scannerStatus.text}</span>
             <button className="btn btn-outline btn-primary h-12 min-h-12 flex-1 sm:flex-none" type="button" disabled={locked} onClick={() => { setCustomOpen(true); setMessage(null); }}>
               Quick add / custom ₱
             </button>
@@ -518,9 +551,7 @@ export default function POS() {
         </form>
       </Modal>}
       {scannerOpen && (
-        <Suspense fallback={<Loading text="Opening scanner…" />}>
-          <BarcodeScanner onClose={() => setScannerOpen(false)} onScan={onBarcodeScan} />
-        </Suspense>
+        <BarcodeScanner onClose={() => setScannerOpen(false)} onScan={onBarcodeScan} />
       )}
     </div>
     </>
