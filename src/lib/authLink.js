@@ -1,4 +1,5 @@
-// The "reset password" email opens the app at /#access_token=…&type=recovery, or /#error=… when the link is too old.
+// Our own email template opens /#/reset-password?token_hash=…, which the reset page reads by itself (supabase/email/reset-password.html).
+// Supabase's standard "reset password" email opens the app at /#access_token=…&type=recovery, or /#error=… when the link is too old.
 // The app also uses the part after # for its own pages, so the link is read and removed before the app starts.
 let link = null;
 

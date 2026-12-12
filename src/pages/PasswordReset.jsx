@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AuthShell from '../components/AuthShell.jsx';
 import { Spin } from '../components/Ui.jsx';
@@ -59,6 +59,7 @@ export function ForgotPassword() {
     setBusy(false);
     if (!failure) setSentTo(email.trim());
     else if (failure.name === 'AuthRetryableFetchError') setError(noConnection());
+    else if (failure.code === 'email_address_not_authorized' || failure.status >= 500) setError('TindaFlow cannot send emails yet. The email sender still needs to be set up in Supabase.');
     else setError(failure.status === 429 ? 'Please wait a few minutes before asking for another link.' : 'The email could not be sent. Check the address and try again.');
   };
   return (
@@ -99,17 +100,33 @@ const openLink = () => {
 
 export function ResetPassword() {
   const navigate = useNavigate();
-  const [ready, setReady] = useState(null);   // null while the link is being checked
+  const { search } = useLocation();
+  // Used only when the new password is saved: email apps open links by themselves to check them, which would use it up.
+  const [tokenHash] = useState(() => new URLSearchParams(search).get('token_hash'));
+  const opened = useRef(false);
+  const [ready, setReady] = useState(tokenHash ? true : null);   // null while the link is being checked
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  useEffect(() => { openLink().then(setReady); }, []);
+  useEffect(() => { if (!tokenHash) openLink().then(setReady); }, [tokenHash]);
   const submit = async (e) => {
     e.preventDefault();
     if (busy) return;
     if (password.length < 10) { setError('Use at least 10 characters.'); return; }
     setBusy(true); setError(null);
+    if (tokenHash && !opened.current) {
+      setRememberSession(Boolean(rememberedEmail()));
+      const { error: refused } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
+      if (refused) {
+        if (refused.name === 'AuthRetryableFetchError') setError(noConnection());
+        else if (refused.status === 429) setError('Please wait a few minutes, then try again.');
+        else setReady(false);
+        setBusy(false);
+        return;
+      }
+      opened.current = true;
+    }
     const { error: failure } = await supabase.auth.updateUser({ password });
     if (!failure) { navigate('/', { replace: true }); return; }
     setError(passwordProblem(failure));
