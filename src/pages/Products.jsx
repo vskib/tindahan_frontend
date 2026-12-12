@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Package, Plus, Search, Tags } from 'lucide-react';
+import { Camera, Package, Plus, Search, Tags } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useDebounced, useFetch } from '../lib/hooks.js';
@@ -11,7 +11,7 @@ import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { Empty, ErrorAlert, FieldError, Spin } from '../components/Ui.jsx';
 import { SkeletonRows } from '../components/Skeletons.jsx';
-import { useHidBarcodeScanner } from '../components/BarcodeScanner.jsx';
+import BarcodeScanner, { useHidBarcodeScanner } from '../components/BarcodeScanner.jsx';
 
 // Defined at module level on purpose: a component defined INSIDE another component gets a new identity on every
 // render, which makes React remount its inputs and drop keyboard focus after each keystroke.
@@ -44,6 +44,21 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState(null);
+  const [scanning, setScanning] = useState(false);
+  const setBarcode = (barcode) => {
+    setF((current) => ({ ...current, barcode }));
+    setErrors((current) => ({ ...current, barcode: undefined }));
+  };
+  const onCameraScan = async (code) => {
+    const barcode = code.trim();
+    setScanning(false);
+    setBarcode(barcode);
+    // Say so now, before the rest of the form is filled in. Saving checks again, so a failed lookup is fine.
+    try {
+      const { data: owner } = await api(`/api/products/by-barcode?barcode=${encodeURIComponent(barcode)}`);
+      if (owner && owner.id !== product?.id) setErrors((current) => ({ ...current, barcode: `${owner.name} already uses this barcode.` }));
+    } catch { /* not used by another product, or no internet */ }
+  };
   useEffect(() => {
     if (initialBarcode) setF((current) => ({ ...current, barcode: initialBarcode }));
   }, [initialBarcode]);
@@ -112,13 +127,17 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
   };
   const cls = (k) => `input input-bordered w-full ${errors[k] ? 'input-error' : ''}`;
   return (
-    <Modal title={isNew ? 'Add product' : 'Edit product'} onClose={onClose}
+    <>
+    <Modal title={isNew ? 'Add product' : 'Edit product'} onClose={onClose} dismissible={!scanning}
       footer={<><button className="btn btn-outline btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
         <button className="btn btn-primary" form="product-form" disabled={busy}>{busy && <Spin />}Save</button></>}>
       <form id="product-form" onSubmit={submit} noValidate>
         {formError && <div className="alert alert-error">{formError}</div>}
         <Field id="name" error={errors.name} label="Product name"><input id="name" className={cls('name')} value={f.name} onChange={set('name')} /></Field>
-        <Field id="barcode" error={errors.barcode} label="Barcode / SKU (optional)"><input id="barcode" className={cls('barcode')} value={f.barcode} onChange={set('barcode')} /></Field>
+        <Field id="barcode" error={errors.barcode} label="Barcode / SKU (optional)"><div className="flex gap-2">
+          <input id="barcode" className={cls('barcode')} value={f.barcode} onChange={(e) => setBarcode(e.target.value)} />
+          <button type="button" className="btn btn-outline btn-primary btn-square shrink-0" aria-label="Scan barcode with the camera" title="Scan barcode with the camera" onClick={() => setScanning(true)}><Camera className="size-5" aria-hidden="true" /></button>
+        </div></Field>
         <Field id="category" error={errors.category} label="Category"><input id="category" list="product-categories" className={cls('category')} value={f.category} onChange={set('category')} />
           <datalist id="product-categories">{categoryOptions.map((category) => <option key={category.id} value={category.name} />)}</datalist></Field>
         <Field id="image" error={errors.image} label="Product image" hint="Optional. JPG, PNG, or WebP; up to 5 MB.">
@@ -172,6 +191,8 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
         {!isNew && <div className="text-sm text-base-content/60">To change stock quantity, use the Inventory page to record the adjustment.</div>}
       </form>
     </Modal>
+    {scanning && <BarcodeScanner onClose={() => setScanning(false)} onScan={onCameraScan} />}
+    </>
   );
 }
 
