@@ -31,7 +31,7 @@ describe('Account permissions', () => {
     setAuth('cashier');
     render(<Account />);
     expect(screen.getByText('Process sales and print receipts')).toBeInTheDocument();
-    expect(screen.getByText('View your own sales history')).toBeInTheDocument();
+    expect(screen.getByText(/^View your own sales history/)).toBeInTheDocument();
     expect(screen.getByText('Your role')).toBeInTheDocument();
     expect(screen.queryByText('Staff accounts')).not.toBeInTheDocument();
   });

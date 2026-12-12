@@ -8,9 +8,13 @@ export default function Modal({ title, onClose, children, footer, size = '', dis
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape' && dismissible) onClose?.(); };
     document.addEventListener('keydown', onKey);
-    ref.current?.querySelector('input:not([disabled]), select, textarea, button.btn-primary')?.focus();
     return () => { document.removeEventListener('keydown', onKey); };
   }, [dismissible, onClose]);
+  // Once, when it opens: focusing again on every change would pull the cursor out of the field being typed in.
+  useEffect(() => {
+    if (ref.current?.contains(document.activeElement)) return;
+    ref.current?.querySelector('input:not([disabled]), select, textarea, button.btn-primary')?.focus();
+  }, []);
   return createPortal(
     <div className="modal modal-open" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref}>
       <div className={`modal-box max-h-[calc(100vh-2rem)] p-0 ${size}`}>

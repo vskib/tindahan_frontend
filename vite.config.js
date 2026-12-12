@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -23,10 +25,27 @@ function assertNoSecretsInBrowserEnv(env) {
   }
 }
 
+/**
+ * Writes sw.js, which keeps a copy of the app on the device so it opens without internet.
+ * Its file list changes with every build, so devices pick up a new version by themselves.
+ */
+const offlineCopy = () => ({
+  name: 'offline-copy',
+  apply: 'build',
+  generateBundle(_, bundle) {
+    const skip = /\.map$|html2canvas|jspdf|purify|index\.es/;   // only needed for PDF reports
+    const built = Object.keys(bundle).filter((file) => file.startsWith('assets/') && !skip.test(file)).map((file) => `/${file}`);
+    const files = ['/', ...built, '/icon.svg', '/logo-white.svg', '/manifest.webmanifest', '/icon-192.png'];
+    const source = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8');
+    const version = createHash('sha256').update(JSON.stringify(files) + Date.now()).digest('hex').slice(0, 12);
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source: source.replace('__VERSION__', version).replace('__FILES__', JSON.stringify(files)) });
+  },
+});
+
 export default defineConfig(({ mode }) => {
   assertNoSecretsInBrowserEnv(loadEnv(mode, process.cwd(), ''));
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), offlineCopy()],
     build: { sourcemap: false, chunkSizeWarningLimit: 600 },
     // Integration tests import the sibling backend's local harness.
     server: { fs: { allow: ['..'] } },

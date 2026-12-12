@@ -11,6 +11,7 @@ import Pagination from '../components/Pagination.jsx';
 import Receipt from '../components/Receipt.jsx';
 import { Empty, ErrorAlert } from '../components/Ui.jsx';
 import { ReportTotalsSkeleton, SaleDetailSkeleton, SkeletonRows } from '../components/Skeletons.jsx';
+import VoidSale, { isVoided, VoidedBadge, VoidNote } from '../components/VoidSale.jsx';
 import SalesReportModal from '../components/SalesReportModal.jsx';
 
 const PAYMENTS = { cash: 'Cash', ewallet: 'GCash / Maya', utang: 'Utang' };
@@ -21,18 +22,21 @@ const weekStart = (ymd) => {
   return addDays(ymd, -((weekday + 6) % 7));
 };
 
-function SaleDetail({ id, onClose }) {
+function SaleDetail({ id, isOwner, onClose, onVoided }) {
+  const [voiding, setVoiding] = useState(false);
   const d = useFetch(() => api(`/api/sales/${id}`), [id]);
   const sale = d.data?.data;
   const receipt = sale ? { ...sale, cashier_name: sale.cashier?.full_name, customer_name: sale.customer?.name } : null;
+  if (sale && voiding) return <VoidSale sale={sale} isOwner={isOwner} onCancel={() => setVoiding(false)} onVoided={() => { setVoiding(false); d.reload(); onVoided(); }} />;
   return (
     <Modal title="Sale details" onClose={onClose}
-      footer={<><button className="btn btn-outline btn-secondary" onClick={() => window.print()} disabled={!receipt}><Printer className="size-4" aria-hidden="true" />Print copy</button>
+      footer={<>{sale && !isVoided(sale) && <button className="btn btn-outline btn-error me-auto" onClick={() => setVoiding(true)}>Void sale</button>}<button className="btn btn-outline btn-secondary" onClick={() => window.print()} disabled={!receipt}><Printer className="size-4" aria-hidden="true" />Print copy</button>
         <button className="btn btn-primary" onClick={onClose}>Close</button></>}>
       {d.loading && !receipt && <SaleDetailSkeleton />}
       <ErrorAlert error={d.error} onRetry={d.reload} />
       {receipt && (
         <div className="space-y-4">
+          {isVoided(sale) && <VoidNote sale={sale} />}
           <section aria-label="Transaction summary" className="grid gap-2 rounded-lg border border-base-300 p-3 text-sm sm:grid-cols-3">
             <div><span className="block text-base-content/70">Transaction</span><strong>{sale.txn_no}</strong></div>
             <div><span className="block text-base-content/70">Date and time</span><strong>{formatDateTime(sale.created_at)}</strong></div>
@@ -214,10 +218,10 @@ export default function Sales() {
               { kind: 'title', w: '10.4rem' }, { label: 'Transaction', w: '10.6rem' }, { label: 'Cashier', w: '4.7rem' }, { label: 'Payment', w: '3rem', second: ['7.25rem', '5rem'] },
               { label: 'Total', money: true, w: '4rem' }, { kind: 'actions', buttons: ['6.5rem'] },
             ]} />}{rows.map((s) => (
-              <tr key={s.id}><td className="stack-title whitespace-nowrap">{formatDateTime(s.created_at)}</td><td data-label="Transaction" className="whitespace-nowrap">{s.txn_no}</td><td data-label="Cashier">{s.cashier?.full_name}</td>
+              <tr key={s.id}><td className="stack-title whitespace-nowrap">{formatDateTime(s.created_at)}</td><td data-label="Transaction" className="whitespace-nowrap">{s.txn_no}{s.sold_offline && <span className="block text-sm text-base-content/70">Sold without internet</span>}</td><td data-label="Cashier">{s.cashier?.full_name}</td>
                 <td data-label="Payment"><span><span className={s.payment_method === 'utang' ? 'font-semibold text-error' : 'font-semibold'}>{PAYMENTS[s.payment_method] ?? 'Cash'}</span>
                   {(s.payment_method ?? 'cash') === 'cash' && <span className="block text-sm text-base-content/70 tabular-nums">{pesos(s.cash_received_centavos)} given, {pesos(s.change_centavos)} change</span>}</span></td>
-                <td data-label="Total" className="money font-semibold">{pesos(s.total_centavos)}</td>
+                <td data-label="Total" className="money font-semibold">{isVoided(s) ? <><s className="font-normal">{pesos(s.total_centavos)}</s> <VoidedBadge /></> : pesos(s.total_centavos)}</td>
                 <td className="stack-actions text-right"><button className="btn btn-sm btn-outline btn-primary" onClick={() => setViewing(s.id)}>View receipt</button></td></tr>))}</tbody>
           </table>
         </div>
@@ -315,7 +319,11 @@ export default function Sales() {
         </div>
       )}
 
-      {viewing && <SaleDetail id={viewing} onClose={() => setViewing(null)} />}
+      {viewing && <SaleDetail id={viewing} isOwner={isOwner} onClose={() => setViewing(null)} onVoided={() => {
+        list.reload(); days.reload();
+        if (reportRequested) { report.reload(); startingDrawer.reload(); endingDrawer.reload(); }
+        window.dispatchEvent(new Event('cash-drawer-update'));
+      }} />}
       {reportOpen && <SalesReportModal onClose={() => setReportOpen(false)} from={from} to={to} profile={profile}
         report={report.data} startingDrawer={startingDrawer.data} endingDrawer={endingDrawer.data}
         loading={report.loading || startingDrawer.loading || endingDrawer.loading}

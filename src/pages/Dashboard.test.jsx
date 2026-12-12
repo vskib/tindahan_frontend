@@ -30,6 +30,7 @@ describe('Dashboard charts', () => {
         categories: [{ category: 'Bakery', qty_sold: 8, total_centavos: 2400 }],
       } });
       if (path.startsWith('/api/cash-drawer')) return Promise.resolve({ data: { opening_cash_centavos: 50000, expected_cash_centavos: 50000 } });
+      if (path === '/api/inventory/expiring') return Promise.resolve({ data: [{ id: 'e1', expired: true }, { id: 'e2', expired: false }, { id: 'e3', expired: false }] });
       throw new Error(`Unexpected dashboard request: ${path}`);
     });
 
@@ -66,6 +67,7 @@ describe('Dashboard charts', () => {
       if (path.startsWith('/api/reports/daily-sales')) return Promise.resolve({ data: [] });
       if (path === '/api/reports/product-sales') return Promise.resolve({ data: { products: [], categories: [] } });
       if (path.startsWith('/api/cash-drawer')) return Promise.resolve({ data: { opening_cash_centavos: 0, expected_cash_centavos: 0 } });
+      if (path === '/api/inventory/expiring') return Promise.resolve({ data: [] });
       throw new Error(`Unexpected dashboard request: ${path}`);
     });
     render(<MemoryRouter><Dashboard /></MemoryRouter>);

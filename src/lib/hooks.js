@@ -1,4 +1,7 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useSyncExternalStore } from 'react';
+import { isOffline, subscribeConnection } from './connection.js';
+
+export const useOffline = () => useSyncExternalStore(subscribeConnection, isOffline);
 
 /** Runs an async loader whenever deps change; keeps the previous data visible while reloading. */
 export function useFetch(loader, deps) {
@@ -14,6 +17,9 @@ export function useFetch(loader, deps) {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);
+  // A page that failed without internet fills itself in when the connection is back.
+  const failed = state.error?.status === 0;
+  useEffect(() => (failed ? subscribeConnection(() => { if (!isOffline()) setTick((t) => t + 1); }) : undefined), [failed]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
   return { ...state, reload };
 }

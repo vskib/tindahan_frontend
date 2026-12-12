@@ -8,6 +8,7 @@ export default function Receipt({ receipt, copy = false }) {
       <div className="receipt-preview-label text-center text-xs uppercase tracking-widest text-base-content/60">Receipt preview</div>
       <div className="text-center font-bold" style={{ fontSize: 16 }}>{receipt.store_name}</div>
       <div className="text-center font-semibold">Sales receipt{copy ? ' (copy)' : ''}</div>
+      {receipt.void && <div className="text-center font-bold">VOIDED</div>}
       <div className="sep" />
       <div>No.: {receipt.txn_no}</div>
       <div>Date: {formatDateTime(receipt.created_at)}</div>

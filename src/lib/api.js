@@ -1,4 +1,5 @@
-import { supabase } from './supabase.js';
+import { checkConnection, isOffline, setOffline, subscribeConnection } from './connection.js';
+import { storedSession, supabase } from './supabase.js';
 
 export class ApiError extends Error {
   constructor(status, code, message, fields = []) {
@@ -14,22 +15,37 @@ export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
 
 const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 const TIMEOUT_MS = 20_000;
+const unreachable = () => new ApiError(0, 'NETWORK', 'Unable to reach the server. Check your internet connection and try again.');
 
-export async function api(path, { method = 'GET', body } = {}) {
-  const { data } = await supabase.auth.getSession();
-  const headers = { Accept: 'application/json' };
-  if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`;
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-
+export async function api(path, { method = 'GET', body, timeout = TIMEOUT_MS } = {}) {
+  if (isOffline()) {          // already known: answer at once instead of making a customer wait
+    checkConnection();
+    throw unreachable();
+  }
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), timeout);
+  const timedOut = new Promise((_, reject) => { ctrl.signal.addEventListener('abort', () => reject(unreachable())); });
   let res;
   try {
-    res = await fetch(BASE + path, { method, headers, signal: ctrl.signal, body: body === undefined ? undefined : JSON.stringify(body) });
-  } catch {
-    throw new ApiError(0, 'NETWORK', 'Unable to reach the server. Check your internet connection and try again.');
+    // Renewing a sign-in without internet can take half a minute, so stop waiting once the connection is known to be gone.
+    let stopWatching;
+    const wentOffline = new Promise((_, reject) => { stopWatching = subscribeConnection(() => { if (isOffline()) reject(unreachable()); }); });
+    const { data } = await Promise.race([supabase.auth.getSession(), timedOut, wentOffline]).finally(stopWatching);
+    // Signed in, but the sign-in could not be renewed. Asking without it would look like an ended session.
+    if (!data.session && storedSession()) throw unreachable();
+    const headers = { Accept: 'application/json' };
+    if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    try {
+      res = await fetch(BASE + path, { method, headers, signal: ctrl.signal, body: body === undefined ? undefined : JSON.stringify(body) });
+    } catch {
+      setOffline(true);
+      setTimeout(checkConnection, 1500);   // one lost request is often just a blip
+      throw unreachable();
+    }
   } finally {
     clearTimeout(timer);
+    timedOut.catch(() => {});
   }
   let json = null;
   try { json = await res.json(); } catch { /* non-JSON response */ }

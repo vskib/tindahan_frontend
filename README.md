@@ -17,6 +17,8 @@ Apply `../supabase/migrations/002_add_product_images.sql` to the Supabase projec
 
 The owner manages products, stock, staff accounts, and store-wide reporting. Cashiers can sell, browse active products, review their own sales, and manage customer Utang balances and payments. Apply all backend migrations before enabling GCash/Maya, custom-price checkout, or Utang, then create cashier accounts from **Account → Staff accounts**.
 
+**Forgot password** needs the website address in Supabase under Authentication → URL Configuration → Redirect URLs, and a custom SMTP sender for real use. Selling without internet uses the service worker that `npm run build` writes to `dist/sw.js`; it is not active in `npm run dev`.
+
 The POS records favorites and fast-moving item counts in the current cashier's browser storage. Favorites are starred manually; fast-moving items rank products sold on that device.
 
 ## Sign-in and user agreement

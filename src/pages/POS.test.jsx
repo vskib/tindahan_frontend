@@ -52,6 +52,35 @@ describe('POS order', () => {
     expect(screen.getByLabelText('Utang customer')).toHaveValue('');
   });
 
+  it('finishes the sale on this device when there is no internet', async () => {
+    apiMock.mockRejectedValue(Object.assign(new Error('No internet'), { status: 0 }));
+    const user = userEvent.setup();
+    render(<POS />);
+    await user.click(screen.getByText('Canned Milk').closest('button'));
+    fireEvent.change(screen.getByLabelText('Cash received (₱)'), { target: { value: '100' } });
+    await user.click(screen.getByRole('button', { name: 'Complete sale' }));
+    expect(await screen.findByText(/Saved on this device/)).toBeInTheDocument();
+    expect(screen.getByTestId('final-change')).toHaveTextContent('₱45.00');
+    const kept = Object.keys(window.localStorage).filter((key) => key.startsWith('tindahan.offline-sale:'));
+    expect(kept).toHaveLength(1);
+    // The same key as the request that got no answer, so the server can never record the sale twice.
+    expect(kept[0]).toContain(apiMock.mock.calls[0][1].body.idempotency_key);
+    expect(Object.keys(window.localStorage).some((key) => key.includes('pending-checkout'))).toBe(false);
+  });
+
+  it('asks to check the sale instead of calling it complete when this device cannot keep it', async () => {
+    apiMock.mockRejectedValue(Object.assign(new Error('No internet'), { status: 0 }));
+    const user = userEvent.setup();
+    render(<POS />);
+    await user.click(screen.getByText('Canned Milk').closest('button'));
+    fireEvent.change(screen.getByLabelText('Cash received (₱)'), { target: { value: '100' } });
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+    await user.click(screen.getByRole('button', { name: 'Complete sale' }));
+    expect(await screen.findByRole('button', { name: 'Retry the same sale' })).toBeInTheDocument();
+    expect(screen.queryByTestId('receipt')).not.toBeInTheDocument();
+    spy.mockRestore();
+  });
+
   it('lets a quantity be erased and retyped, and restores it when left blank', async () => {
     const user = userEvent.setup();
     render(<POS />);

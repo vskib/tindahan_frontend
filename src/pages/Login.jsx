@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { categoryColor } from '../lib/categoryColor.js';
+import { forgetLogin, rememberedEmail, rememberLogin } from '../lib/rememberLogin.js';
+import AuthShell from '../components/AuthShell.jsx';
 import { Spin } from '../components/Ui.jsx';
-
-const LAST_ACCOUNT_KEY = 'tindahan.lastAccount';
 
 export default function Login() {
   const { status, message, login } = useAuth();
-  const [email, setEmail] = useState(() => window.localStorage.getItem(LAST_ACCOUNT_KEY) || '');
+  const [email, setEmail] = useState(rememberedEmail);
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [hasSavedEmail] = useState(() => Boolean(rememberedEmail()));
+  const [rememberMe, setRememberMe] = useState(hasSavedEmail);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   if (status === 'ready') return <Navigate to="/" replace />;
@@ -18,53 +19,41 @@ export default function Login() {
   const submit = async (e) => {
     e.preventDefault();
     if (busy) return;
+    // Read the form itself: a password filled in by the browser may not have reached React yet.
+    const form = new FormData(e.currentTarget);
+    const account = form.get('email').trim();
+    const secret = form.get('password');
     setBusy(true); setError(null);
     try {
-      await login(email, password, rememberMe);
-      window.localStorage.setItem(LAST_ACCOUNT_KEY, email.trim());
+      await login(account, secret, rememberMe);
+      if (rememberMe) rememberLogin(account, secret);
+      else forgetLogin();
     } catch (err) { setError(err.message); setBusy(false); }
   };
   return (
-    <main className="login-page">
-      <section className="login-story">
-        <Link className="login-brand" to="/" aria-label="TindaFlow home page">
-          <img src="/logo-white.svg" alt="" />
-        </Link>
-        <div className="login-story-copy">
-          <h1>Ready to open the store?</h1>
-          <p>Sign in to sell, check stock and keep track of Utang.</p>
+    <AuthShell title="Sign in to your store" intro="Use your store account to continue.">
+      {(error || message) && <div className="alert alert-error login-alert" role="alert">{error || message}</div>}
+      <form className="login-form" onSubmit={submit}>
+        <div className="login-field">
+          <label htmlFor="email">Email</label>
+          <input id="email" name="email" type="email" className="input input-bordered w-full" placeholder="manager@store.com" autoComplete="username" required autoFocus={!hasSavedEmail} value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
-        <div className="login-sachets" aria-hidden="true">
-          {['Beverages', 'Snacks', 'Dairy', 'Household', 'Canned Goods'].map((name) => <span key={name} style={{ '--pack': categoryColor(name) }}><b /><i /></span>)}
-        </div>
-      </section>
-
-      <section className="login-main">
-        <div className="login-main-top"><Link to="/">Back to home</Link></div>
-        <div className="login-form-wrap">
-          <div className="login-form-heading">
-            <h2>Sign in to your store</h2>
-            <p>Use your store account to continue.</p>
+        <div className="login-field">
+          <label htmlFor="password">Password</label>
+          <div className="login-password">
+            <input id="password" name="password" type={showPassword ? 'text' : 'password'} className="input input-bordered w-full" placeholder="Enter your password" autoComplete="current-password" required autoFocus={hasSavedEmail} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((shown) => !shown)}>{showPassword ? 'Hide' : 'Show'}</button>
           </div>
-          {(error || message) && <div className="alert alert-error login-alert" role="alert">{error || message}</div>}
-          <form className="login-form" onSubmit={submit}>
-            <div className="login-field">
-              <label htmlFor="email">Email</label>
-              <input id="email" type="email" className="input input-bordered w-full" placeholder="manager@store.com" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
-            </div>
-            <div className="login-field">
-              <label htmlFor="password">Password</label>
-              <input id="password" type="password" className="input input-bordered w-full" placeholder="Enter your password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-            </div>
-            <label className="login-remember">
-              <input type="checkbox" className="checkbox checkbox-sm" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
-              <span>Remember me on this device</span>
-            </label>
-            <button className="btn btn-primary login-submit" disabled={busy}>{busy && <Spin />}Sign in</button>
-          </form>
-          <div className="login-form-footer">No account yet? Ask the store owner to add you.</div>
         </div>
-      </section>
-    </main>
+        <div className="login-options"><label className="login-remember">
+          <input type="checkbox" className="checkbox checkbox-sm" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
+          <span>Remember me on this device</span>
+        </label>
+        <Link to="/forgot-password">Forgot password?</Link></div>
+        {rememberMe && <p className="login-remember-note">You will stay signed in here. If your browser asks to save the password, choose Save. Use this only on your own device.</p>}
+        <button className="btn btn-primary login-submit" disabled={busy}>{busy && <Spin />}Sign in</button>
+      </form>
+      <div className="login-form-footer">No account yet? Ask the store owner to add you.</div>
+    </AuthShell>
   );
 }

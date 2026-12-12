@@ -1,38 +1,74 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
-import { setRememberSession, supabase } from '../lib/supabase.js';
+import { clearStoredSession, setRememberSession, storedSession, supabase } from '../lib/supabase.js';
 import { api, setUnauthorizedHandler } from '../lib/api.js';
+import { checkConnection, isOffline, subscribeConnection } from '../lib/connection.js';
+import { clearOfflineCatalog } from '../lib/offlineCatalog.js';
 
 const Ctx = createContext(null);
 export const useAuth = () => useContext(Ctx);
+
+const PROFILE_KEY = 'tindahan.profile';   // name and role only, so the app can open without internet
+const savedProfile = (userId) => {
+  try {
+    const profile = JSON.parse(window.localStorage.getItem(PROFILE_KEY));
+    return profile?.id === userId ? profile : null;
+  } catch { return null; }
+};
+const saveProfile = (profile) => { try { window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch { /* only needed offline */ } };
+const forgetStore = () => { window.localStorage.removeItem(PROFILE_KEY); clearOfflineCatalog(); };
 
 export function AuthProvider({ children }) {
   // status: loading | anon | ready | error
   const [state, setState] = useState({ status: 'loading', profile: null, email: null, message: null });
   const userIdRef = useRef(null);
   const authRevisionRef = useRef(0);
+  const statusRef = useRef(state.status);
+  statusRef.current = state.status;
+  const unconfirmedRef = useRef(false);   // opened with saved details; ask the server as soon as it can be reached
+
+  /** No internet: open with the sign-in and name saved on this device. The server still checks every request later. */
+  const openSaved = useCallback(() => {
+    const session = storedSession();
+    const profile = session && savedProfile(session.user.id);
+    if (!profile) return false;
+    userIdRef.current = session.user.id;
+    unconfirmedRef.current = true;
+    setState({ status: 'ready', profile, email: session.user.email, message: null });
+    return true;
+  }, []);
 
   const loadProfile = useCallback(async (session, revision) => {
     try {
       const { data } = await api('/api/me');
       if (revision !== authRevisionRef.current) return;
+      unconfirmedRef.current = false;
+      saveProfile(data);
       setState({ status: 'ready', profile: data, email: session.user.email, message: null });
     } catch (e) {
       if (revision !== authRevisionRef.current) return;
       if (e.status === 401 || e.status === 403) {          // no profile / disabled / expired
         userIdRef.current = null;
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: 'local' });
         if (revision !== authRevisionRef.current) return;
+        forgetStore();
         setState({ status: 'anon', profile: null, email: null, message: e.message });
-      } else {
+      } else if (!openSaved()) {
         setState({ status: 'error', profile: null, email: null, message: e.message });
       }
     }
-  }, []);
+  }, [openSaved]);
 
   useEffect(() => {
     const handle = (session) => {
       if (!session) {
+        // Still saved on this device means it could not be renewed without internet, not that the person signed out.
+        if (storedSession()) {
+          if (userIdRef.current || openSaved()) return;
+          setState({ status: 'error', profile: null, email: null, message: 'Connect to the internet to open your store.' });
+          return;
+        }
         authRevisionRef.current += 1;
+        if (userIdRef.current) forgetStore();
         userIdRef.current = null;
         setState((s) => ({ status: 'anon', profile: null, email: null, message: s.message }));
         return;
@@ -43,28 +79,50 @@ export function AuthProvider({ children }) {
       setState((s) => ({ ...s, status: 'loading', message: null }));
       loadProfile(session, revision);
     };
+    // Renewing a sign-in over a bad connection can take half a minute, so open with the saved details before that.
+    const waiting = setTimeout(() => {
+      if (statusRef.current !== 'loading') return;
+      checkConnection();   // Wi-Fi can be on with no internet behind it
+      openSaved();
+    }, isOffline() ? 0 : 4000);
     supabase.auth.getSession().then(({ data }) => handle(data.session));
     // Deferred: calling supabase methods synchronously inside this callback can deadlock the client.
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => { setTimeout(() => handle(session), 0); });
-    setUnauthorizedHandler(() => { supabase.auth.signOut(); });
-    return () => sub.subscription.unsubscribe();
-  }, [loadProfile]);
+    setUnauthorizedHandler(() => { supabase.auth.signOut({ scope: 'local' }); });
+    const unsubscribe = subscribeConnection(() => {
+      const session = storedSession();
+      if (!isOffline() && unconfirmedRef.current && session) loadProfile(session, ++authRevisionRef.current);
+    });
+    return () => { clearTimeout(waiting); unsubscribe(); sub.subscription.unsubscribe(); };
+  }, [loadProfile, openSaved]);
 
   const login = useCallback(async (email, password, rememberMe) => {
     setRememberSession(rememberMe);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (!error) return;
+    if (error.name === 'AuthRetryableFetchError') throw new Error('Unable to reach the server. Check your internet connection and try again.');
     // Deliberately vague: do not reveal whether the email exists.
-    if (error) throw new Error(error.status === 429 ? 'Too many attempts. Please wait a few minutes before trying again.' : 'Incorrect email or password.');
+    throw new Error(error.status === 429 ? 'Too many attempts. Please wait a few minutes before trying again.' : 'Incorrect email or password.');
   }, []);
-  const logout = useCallback(async () => { await supabase.auth.signOut(); }, []);
+  // Other devices stay signed in unless asked otherwise; Supabase's own default signs out every device.
+  const logout = useCallback(async ({ everywhere = false } = {}) => {
+    // Without internet Supabase keeps retrying and can leave the sign-in behind, so do not wait for it and clear it here.
+    if (!isOffline()) await Promise.race([supabase.auth.signOut({ scope: everywhere ? 'global' : 'local' }), new Promise((done) => setTimeout(done, 6000))]);
+    await clearStoredSession();
+    forgetStore();
+    authRevisionRef.current += 1;
+    userIdRef.current = null;
+    setState({ status: 'anon', profile: null, email: null, message: null });
+  }, []);
   const retry = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
     const revision = ++authRevisionRef.current;
     userIdRef.current = null;
-    if (data.session) {
+    const session = data.session ?? storedSession();
+    if (session) {
       setState((s) => ({ ...s, status: 'loading' }));
-      userIdRef.current = data.session.user.id;
-      loadProfile(data.session, revision);
+      userIdRef.current = session.user.id;
+      loadProfile(session, revision);
     } else {
       setState((s) => ({ ...s, status: 'anon', profile: null, email: null }));
     }

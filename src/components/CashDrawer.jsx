@@ -97,6 +97,7 @@ export default function CashDrawer() {
                 <div className="flex justify-between gap-2"><span>Opening cash</span><span className="tabular-nums">{pesos(data.opening_cash_centavos ?? 0)}</span></div>
                 <div className="flex justify-between gap-2"><span>Cash sales</span><span className="tabular-nums">{pesos(data.cash_sales_centavos ?? 0)}</span></div>
                 <div className="flex justify-between gap-2"><span>Utang payments in cash</span><span className="tabular-nums">{pesos(data.hulog_cash_centavos ?? 0)}</span></div>
+                {data.cash_refunds_centavos > 0 && <div className="flex justify-between gap-2"><span>Refunds for voided sales</span><span className="tabular-nums">−{pesos(data.cash_refunds_centavos)}</span></div>}
                 <div className="flex justify-between gap-2"><span>Recorded expenses</span><span className="tabular-nums">−{pesos(data.cash_expenses_centavos ?? 0)}</span></div>
               </div>
             </div>

@@ -13,6 +13,7 @@ import Sales from './pages/Sales.jsx';
 import Cash from './pages/Cash.jsx';
 import Account from './pages/Account.jsx';
 import Utang from './pages/Utang.jsx';
+import { ForgotPassword, ResetPassword } from './pages/PasswordReset.jsx';
 
 function RequireAuth() {
   const { status, message, retry } = useAuth();
@@ -41,6 +42,8 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route element={<RequireAuth />}>
             <Route index element={<Home />} />
             <Route path="pos" element={<POS />} />

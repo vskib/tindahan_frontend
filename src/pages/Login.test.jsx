@@ -32,5 +32,35 @@ describe('Login', () => {
     unmount();
     render(<MemoryRouter><Login /></MemoryRouter>);
     expect(screen.getByLabelText('Email')).toHaveValue('cashier@example.com');
+    expect(screen.getByRole('checkbox', { name: /Remember me/ })).toBeChecked();
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain('test-password');
+  });
+
+  it('gives the password to the browser to save only when Remember me is ticked', async () => {
+    const store = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('PasswordCredential', class { constructor(data) { Object.assign(this, data); } });
+    Object.defineProperty(navigator, 'credentials', { configurable: true, value: { store } });
+    window.localStorage.setItem('tindahan.lastAccount', 'old@example.com');
+    const user = userEvent.setup();
+    const signIn = async (remember) => {
+      const { unmount } = render(<MemoryRouter><Login /></MemoryRouter>);
+      await user.clear(screen.getByLabelText('Email'));
+      await user.type(screen.getByLabelText('Email'), 'owner@example.com');
+      await user.type(screen.getByLabelText('Password'), 'test-password');
+      const box = screen.getByRole('checkbox', { name: /Remember me/ });
+      if (box.checked !== remember) await user.click(box);
+      await user.click(screen.getByRole('button', { name: 'Sign in' }));
+      await waitFor(() => expect(loginMock).toHaveBeenLastCalledWith('owner@example.com', 'test-password', remember));
+      unmount();
+    };
+
+    await signIn(false);
+    expect(store).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem('tindahan.lastAccount')).toBeNull();
+
+    await signIn(true);
+    expect(store).toHaveBeenCalledWith(expect.objectContaining({ id: 'owner@example.com', password: 'test-password' }));
+    vi.unstubAllGlobals();
+    delete navigator.credentials;
   });
 });

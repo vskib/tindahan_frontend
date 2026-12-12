@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RefreshCw, ShoppingCart } from 'lucide-react';
+import { CalendarClock, RefreshCw, ShoppingCart } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useFetch } from '../lib/hooks.js';
 import { addDays, formatDateTime, todayYmd } from '../lib/format.js';
 import { pesos } from '../lib/money.js';
 import { uncostedNote } from '../lib/profit.js';
 import { buildSalesTrend, buildSalesTrendPeriods } from '../lib/salesTrend.js';
+import { isVoided, VoidedBadge } from '../components/VoidSale.jsx';
 import { Empty, ErrorAlert } from '../components/Ui.jsx';
 import { BarListSkeleton, DayBarsSkeleton, RecentSalesSkeleton, RestockSkeleton, TodaySkeleton, TrendSkeleton } from '../components/Skeletons.jsx';
 
@@ -173,6 +174,9 @@ export default function Dashboard() {
   const trendFrom = addDays(today, -364);
   const trend = useFetch(() => api(`/api/reports/daily-sales?from=${trendFrom}&to=${today}`), [trendFrom, today]);
   const productSales = useFetch(() => api('/api/reports/product-sales'), []);
+  const expiring = useFetch(() => api('/api/inventory/expiring'), []);
+  const expiringRows = expiring.data?.data ?? [];
+  const expiredCount = expiringRows.filter((row) => row.expired).length;
   const x = d.data?.data;
   const trendRows = buildSalesTrend(trend.data?.data ?? [], trendFrom, 365);
   const bestSellers = (productSales.data?.data?.products ?? []).map((row) => ({
@@ -186,12 +190,15 @@ export default function Dashboard() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div><h1 className="page-title">Your store today</h1><p className="text-base-content/70">{dateLabel(today, { weekday: 'long', month: 'long', day: 'numeric' })}</p></div>
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-outline" onClick={() => { d.reload(); trend.reload(); productSales.reload(); }}
+          <button className="btn btn-outline" onClick={() => { d.reload(); trend.reload(); productSales.reload(); expiring.reload(); }}
             disabled={d.loading || trend.loading || productSales.loading}><RefreshCw className="size-4" aria-hidden="true" />Refresh</button>
           <Link className="btn btn-primary" to="/pos"><ShoppingCart className="size-4" aria-hidden="true" />New sale</Link>
         </div>
       </div>
       <ErrorAlert error={d.error} onRetry={d.reload} />
+      {expiringRows.length > 0 && <Link className="expiry-note" to="/inventory"><CalendarClock className="size-5" aria-hidden="true" />
+        <span>{[expiredCount > 0 && `${expiredCount} ${expiredCount === 1 ? 'product has' : 'products have'} expired stock`,
+          expiringRows.length > expiredCount && `${expiringRows.length - expiredCount} will expire within 30 days`].filter(Boolean).join(', ')}.</span><strong>Check them</strong></Link>}
       {(x || d.loading) && (
         <div className="grid gap-4 lg:grid-cols-2">
           {x ? <Today data={x} /> : <TodaySkeleton />}
@@ -210,7 +217,7 @@ export default function Dashboard() {
                 <ul className="divide-y divide-base-300 px-4">{x.recent_sales.map((s) => (
                   <li key={s.id} className="flex items-center justify-between gap-3 py-2">
                     <span className="min-w-0"><span className="block">{formatDateTime(s.created_at)}</span><span className="block text-sm text-base-content/70"><span>{s.txn_no}</span>{s.cashier?.full_name && `, ${s.cashier.full_name}`}</span></span>
-                    <strong className="money">{pesos(s.total_centavos)}</strong>
+                    {isVoided(s) ? <span className="money"><s>{pesos(s.total_centavos)}</s> <VoidedBadge /></span> : <strong className="money">{pesos(s.total_centavos)}</strong>}
                   </li>))}</ul>)}
             </Panel>
           </div>

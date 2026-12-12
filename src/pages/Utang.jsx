@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
-import { ChevronLeft, Plus, Search, Trash2, WalletCards } from 'lucide-react';
+import { ChevronLeft, MessageSquareText, Plus, Search, Trash2, WalletCards } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { isAmbiguous } from '../lib/checkout.js';
 import { useFetch } from '../lib/hooks.js';
 import { formatDateTime } from '../lib/format.js';
 import { centavosToInput, parsePesos, pesos } from '../lib/money.js';
+import { useAuth } from '../auth/AuthContext.jsx';
+import UtangReminder from '../components/UtangReminder.jsx';
 import Modal from '../components/Modal.jsx';
 import { Empty, ErrorAlert, Spin } from '../components/Ui.jsx';
 import { UtangDetailSkeleton, UtangSkeleton, UtangTotalSkeleton } from '../components/Skeletons.jsx';
@@ -49,6 +51,8 @@ function NewCustomerModal({ onClose, onSaved }) {
 }
 
 export default function Utang() {
+  const store = useAuth()?.profile?.store_name ?? 'tindahan';
+  const [reminding, setReminding] = useState(false);
   const customers = useFetch(() => api('/api/customers'), []);
   const [selectedId, setSelectedId] = useState('');
   const [search, setSearch] = useState('');
@@ -171,9 +175,12 @@ export default function Utang() {
                       {selected.nickname_address && <p className="text-sm text-base-content/70">{selected.nickname_address}</p>}
                       <p className="mt-1 text-sm text-base-content/70">Utang limit: {selected.credit_limit_centavos == null ? 'No limit' : pesos(selected.credit_limit_centavos)}</p>
                     </div>
-                    <div className="flex items-start gap-3">
-                      <div className="text-right"><div className="text-sm text-base-content/70">Still owes</div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="sm:text-right"><div className="text-sm text-base-content/70">Still owes</div>
                         <strong className={`text-3xl tabular-nums${detail.data.data.customer.outstanding_centavos > 0 ? ' text-error' : ''}`}>{pesos(detail.data.data.customer.outstanding_centavos)}</strong></div>
+                      {detail.data.data.customer.outstanding_centavos > 0 && (
+                        <button className="btn btn-outline btn-primary" onClick={() => setReminding(true)}><MessageSquareText className="size-4" aria-hidden="true" />Send reminder</button>
+                      )}
                       {detail.data.data.customer.outstanding_centavos === 0 && (
                         <button className="btn btn-sm btn-outline btn-error" onClick={() => { setRemoveError(null); setShowRemove(true); }}
                           aria-label={`Remove ${selected.name} from Utang list`}>
@@ -219,6 +226,7 @@ export default function Utang() {
           </section>
         </div>
       )}
+      {reminding && selected && detail.data && <UtangReminder customer={selected} store={store} balance={detail.data.data.customer.outstanding_centavos} onClose={() => setReminding(false)} />}
       {showNew && <NewCustomerModal onClose={() => setShowNew(false)} onSaved={createCustomer} />}
       {showRemove && selected && (
         <Modal title="Remove customer from Utang list" onClose={() => !removeBusy && setShowRemove(false)}

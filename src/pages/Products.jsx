@@ -23,7 +23,7 @@ const Field = ({ id, label, hint, error, children }) => (
 const FIELD_MAP = {
   price_centavos: 'price', sale_mode: 'saleMode', pack_size: 'packSize',
   pack_price_centavos: 'price',
-  cost_centavos: 'cost', initial_stock: 'stock', category: 'category', image_path: 'image',
+  expiry_date: 'expiry', cost_centavos: 'cost', initial_stock: 'stock', category: 'category', image_path: 'image',
 };
 
 function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcode = '' }) {
@@ -38,7 +38,7 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
       : '',
     packSize: product?.pack_size != null ? String(product.pack_size) : '',
     cost: product?.cost_centavos != null ? centavosToInput(product.cost_centavos) : '',
-    stock: '0', threshold: String(product?.low_stock_threshold ?? 5),
+    stock: '0', threshold: String(product?.low_stock_threshold ?? 5), expiry: product?.expiry_date ?? '',
   });
   const [imageFile, setImageFile] = useState(null);
   const [errors, setErrors] = useState({});
@@ -86,7 +86,7 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
         pack_size: f.saleMode === 'bundle' ? Number(f.packSize) : null,
         pack_price_centavos: f.saleMode === 'bundle' ? price : null,
         category: f.category.trim() || null,
-        cost_centavos: cost, low_stock_threshold: Number(f.threshold),
+        cost_centavos: cost, low_stock_threshold: Number(f.threshold), expiry_date: f.expiry || null,
         image_path: uploadedPath ?? product?.image_path ?? null,
       };
       if (isNew) await api('/api/products', { method: 'POST', body: { ...common, initial_stock: Number(f.stock) } });
@@ -167,6 +167,7 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
         <div className="grid grid-cols-12 gap-3">
           {isNew && <div className="col-span-12 sm:col-span-6"><Field id="stock" error={errors.stock} label="Initial stock"><input id="stock" inputMode="numeric" className={cls('stock')} value={f.stock} onChange={set('stock')} /></Field></div>}
           <div className="col-span-12 sm:col-span-6"><Field id="threshold" error={errors.threshold} label="Low stock alert" hint="Show a warning when stock reaches or falls below this amount."><input id="threshold" inputMode="numeric" className={cls('threshold')} value={f.threshold} onChange={set('threshold')} /></Field></div>
+          <div className="col-span-12 sm:col-span-6"><Field id="expiry" error={errors.expiry} label="Expiry date (optional)" hint="The earliest date printed on the items you have."><input id="expiry" type="date" className={cls('expiry')} value={f.expiry} onChange={set('expiry')} /></Field></div>
         </div>
         {!isNew && <div className="text-sm text-base-content/60">To change stock quantity, use the Inventory page to record the adjustment.</div>}
       </form>

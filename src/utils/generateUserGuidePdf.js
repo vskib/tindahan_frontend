@@ -20,6 +20,7 @@ const sections = [
       'For Cash, choose a quick preset bill (PHP 20, PHP 50, PHP 100, PHP 200, PHP 500, or PHP 1,000) or enter the amount received. Check Sukli (change) before completing the sale.',
       'Choose GCash / Maya for e-wallet payments, and confirm the customer has completed the transfer.',
       'Choose Utang / Lista only for an existing customer tab. Confirm the right customer before charging the order.',
+      'No internet? Keep selling. Sales stay on the device and upload by themselves later. Open the app and sign in once with internet first.',
     ],
   },
   {
@@ -29,6 +30,7 @@ const sections = [
       'Add a customer tab with the customer name and any helpful contact details.',
       'At checkout, select the customer and charge the order to Utang / Lista.',
       'Open the customer record to review unpaid balances and transaction details.',
+      'Use Send reminder to copy or share a polite message with the remaining balance.',
       'Record partial or full payments as Hulog. Confirm the amount received and check the remaining balance.',
     ],
   },
@@ -39,6 +41,7 @@ const sections = [
       'Add new items with a clear name, selling price, and available stock. Add a barcode or category when relevant.',
       'Set a stock threshold for each item so low-stock alerts appear before you run out.',
       'When a delivery arrives, update the item quantity in inventory to record the restock.',
+      'Add an expiry date to products that spoil. Inventory lists anything that expires within 30 days.',
       'Review low-stock items regularly and correct stock counts when you find a mismatch.',
     ],
   },
@@ -47,6 +50,8 @@ const sections = [
     intro: 'Look up completed transactions by date, then generate a Today, This Week, This Month, or custom report preview and download a PDF.',
     bullets: [
       'Review past receipts and transactions by date, and open a sale to confirm its items and payment details.',
+      'To cancel a wrong sale, open it and choose Void sale. Cashiers need the owner to type their PIN.',
+      'Set a PIN in My account. Cashiers can then use Switch on a shared phone without typing a password.',
       'Use the Account page to manage store owner account details. Keep sign-in information private and ask the owner for help when account access needs to change.',
     ],
   },

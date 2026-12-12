@@ -9,7 +9,10 @@ import { pesos, parsePesos, centavosToInput } from '../lib/money.js';
 import { categoryColor } from '../lib/categoryColor.js';
 import { sway } from '../lib/sway.js';
 import { productImageUrl } from '../lib/productImages.js';
-import { fetchAllProducts } from '../lib/products.js';
+import { findByBarcode, loadCustomers, loadProducts, searchProducts } from '../lib/offlineCatalog.js';
+import { saveOfflineSale } from '../lib/offlineSales.js';
+import { isOffline } from '../lib/connection.js';
+import { formatDay, todayYmd } from '../lib/format.js';
 import Receipt from '../components/Receipt.jsx';
 import Modal from '../components/Modal.jsx';
 import BarcodeScanner, { useHidBarcodeScanner } from '../components/BarcodeScanner.jsx';
@@ -47,6 +50,8 @@ function readPendingAttempt(storageKey) {
   return null;
 }
 
+const isExpired = (product) => Boolean(product.expiry_date) && product.expiry_date < todayYmd();
+
 export default function POS() {
   const { profile } = useAuth();
   const storageKey = profile?.id ? `che-tindahan:pending-checkout:${profile.id}` : null;
@@ -67,9 +72,9 @@ export default function POS() {
     const saved = readLocalJson(fastKey, {});
     return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
   });
-  const products = useFetch(() => fetchAllProducts({ category, search: q }), [q, category]);
+  const products = useFetch(() => loadProducts({ category, search: q }), [q, category]);
   const categories = useFetch(() => api('/api/product-categories'), []);
-  const customers = useFetch(() => api('/api/customers'), []);
+  const customers = useFetch(loadCustomers, []);
 
   const [cart, setCart] = useState(restoredAttempt?.cart ?? []);
   const [cashText, setCashText] = useState(restoredAttempt?.cashText ?? '');
@@ -100,6 +105,15 @@ export default function POS() {
   const attempt = useRef(restoredAttempt); // Persist the exact payload while the outcome is unknown.
   const inFlight = useRef(false);    // blocks double-clicks even before React re-renders
   const searchRef = useRef(null);
+
+  // Sales made without internet were just uploaded: show the real stock and Utang again.
+  const reloadProducts = products.reload;
+  const reloadCustomers = customers.reload;
+  useEffect(() => {
+    const refresh = () => { reloadProducts(); reloadCustomers(); };
+    window.addEventListener('offline-sales-uploaded', refresh);
+    return () => window.removeEventListener('offline-sales-uploaded', refresh);
+  }, [reloadProducts, reloadCustomers]);
 
   const locked = phase !== 'idle';
   const total = cartTotal(cart);
@@ -138,7 +152,7 @@ export default function POS() {
         : `Only ${available} ${p.name} remain in stock.` });
       return;
     }
-    setMessage(null);
+    setMessage(isExpired(p) ? { kind: 'warning', text: `Check ${p.name} before selling it. Some may have expired on ${formatDay(p.expiry_date)}.` } : null);
     setCart((c) => addProduct(c, p));
   };
   const changeQty = (l, qty) => {
@@ -219,7 +233,8 @@ export default function POS() {
   // On phones the order sits below the catalog, so a bottom bar stands in for it until it scrolls into view.
   useEffect(() => {
     if (!orderRef.current || typeof IntersectionObserver === 'undefined') return undefined;
-    const observer = new IntersectionObserver(([entry]) => setOrderVisible(entry.isIntersecting), { rootMargin: '0px 0px -140px 0px' });
+    // A slow phone can report several changes at once; the last one is current.
+    const observer = new IntersectionObserver((entries) => setOrderVisible(entries.at(-1).isIntersecting), { rootMargin: '0px 0px -140px 0px' });
     observer.observe(orderRef.current);
     return () => observer.disconnect();
   }, []);
@@ -234,20 +249,14 @@ export default function POS() {
     e.preventDefault();
     const term = search.trim();
     try {
-      let barcodeProduct = null;
-      try {
-        const result = await api(`/api/products/by-barcode?barcode=${encodeURIComponent(term)}`);
-        barcodeProduct = result.data;
-      } catch (err) {
-        if (err.status !== 404) throw err;
-      }
+      const barcodeProduct = await findByBarcode(term);
       if (barcodeProduct) {
         if (barcodeProduct.stock_qty < 1) setMessage({ kind: 'warning', text: `${barcodeProduct.name} is out of stock.` });
         else { add(barcodeProduct); setSearch(''); }
         return;
       }
 
-      const { data } = await api(`/api/products?pageSize=5&search=${encodeURIComponent(term)}`);
+      const data = await searchProducts(term);
       const exact = data.find((p) => p.barcode && p.barcode.toLowerCase() === term.toLowerCase());
       const pick = exact ?? (data.length === 1 ? data[0] : null);
       if (pick?.stock_qty < 1) setMessage({ kind: 'warning', text: `${pick.name} is out of stock.` });
@@ -261,7 +270,7 @@ export default function POS() {
     setScannerOpen(false);
     setScannerFeedback('processing', 'Processing');
     try {
-      const { data: product } = await api(`/api/products/by-barcode?barcode=${encodeURIComponent(code)}`);
+      const product = await findByBarcode(code);
       const unitsPerSale = product?.sale_mode === 'bundle' ? product.pack_size : 1;
       const available = product ? Math.floor(product.stock_qty / unitsPerSale) : 0;
       if (product && available < 1) {
@@ -273,31 +282,51 @@ export default function POS() {
         add(product);
         setSearch('');
         setScannerFeedback('success', `Success: ${product.name}`, true);
+      } else {
+        setMessage({ kind: 'warning', text: `No active product found for barcode ${code}.` });
+        setScannerFeedback('not-found', 'Not Found', true);
       }
     } catch (err) {
-      setMessage(err.status === 404
-        ? { kind: 'warning', text: `No active product found for barcode ${code}.` }
-        : { kind: 'danger', text: err.message });
-      setScannerFeedback(err.status === 404 ? 'not-found' : 'processing', err.status === 404 ? 'Not Found' : 'Processing', err.status === 404);
+      setMessage({ kind: 'danger', text: err.message });
+      setScannerFeedback('not-found', 'Try again', true);
     }
     searchRef.current?.focus();
   };
   useHidBarcodeScanner({ onScan: onBarcodeScan, enabled: !locked });
 
+  /** Keeps the finished sale on this device. False means nothing was kept, so the sale must not look complete. */
+  function keepOffline(sale) {
+    try {
+      const kept = saveOfflineSale(sale, { profile, customer: (customers.data?.data ?? []).find((row) => row.id === sale.customerId) });
+      clearAttempt();
+      setReceipt(kept);
+      setPhase('done');
+      saveFastItems(sale.cart);
+      products.reload();
+      return true;
+    } catch { return false; }
+  }
+
   async function submit() {
     if (inFlight.current) return;
+    // With no internet the server cannot check the limit the owner set, so check the last known balance here.
+    const limit = selectedCustomer?.credit_limit_centavos;
+    if (!attempt.current && isOffline() && paymentMethod === 'utang' && limit != null && Number(selectedCustomer.outstanding_centavos) + total > limit) {
+      setMessage({ kind: 'danger', text: `This goes over ${selectedCustomer.name}’s Utang limit of ${pesos(limit)}.` });
+      return;
+    }
     // The key and the payload are fixed when an attempt starts. If the outcome is unknown, retrying sends
     // exactly the same key and payload, so the server can never record it twice.
     if (!attempt.current) saveAttempt({
       key: crypto.randomUUID(), items: toCheckoutItems(cart),
       cash: paymentMethod === 'cash' ? cash : total, cashText, cart,
-      paymentMethod, customerId: paymentMethod === 'utang' ? selectedCustomerId : null,
+      paymentMethod, customerId: paymentMethod === 'utang' ? selectedCustomerId : null, soldAt: new Date().toISOString(),
     });
     const { key, items, cash: cashSent, paymentMethod: methodSent, customerId: customerSent } = attempt.current;
     inFlight.current = true;
     setPhase('submitting'); setMessage(null);
     try {
-      const res = await api('/api/checkout', { method: 'POST', body: {
+      const res = await api('/api/checkout', { method: 'POST', timeout: 12_000, body: {
         idempotency_key: key, items, cash_received_centavos: cashSent,
         payment_method: methodSent ?? 'cash', customer_id: customerSent ?? null,
       } });
@@ -308,6 +337,8 @@ export default function POS() {
       products.reload();
       window.dispatchEvent(new Event('cash-drawer-update'));
     } catch (e) {
+      // No answer: keep it here and upload it later under the same key, so it is saved once even if it did get through.
+      if (e.status === 0 && keepOffline(attempt.current)) return;
       if (isAmbiguous(e)) {
         setPhase('unknown');             // keep the key; do NOT let the cashier start over blindly
       } else {
@@ -409,8 +440,8 @@ export default function POS() {
                     <span className="pos-product-name" title={p.name}>{p.name}</span>
                     <span className="pos-product-footer">
                       <span><span className="price-tag">{pesos(p.price_centavos)}</span>{p.sale_mode === 'bundle' && <span className="pos-product-bundle">{` / bundle of ${p.pack_size}`}</span>}</span>
-                      <span className={`pos-product-stock ${outOfStock ? 'is-out' : lowStock ? 'is-low' : ''}`}>
-                        {outOfStock ? 'Out of stock' : p.sale_mode === 'bundle' ? `${available} bundles in stock` : lowStock ? `${available} left` : `${available} in stock`}
+                      <span className={`pos-product-stock ${outOfStock || isExpired(p) ? 'is-out' : lowStock ? 'is-low' : ''}`}>
+                        {outOfStock ? 'Out of stock' : isExpired(p) ? 'Check expiry' : p.sale_mode === 'bundle' ? `${available} bundles in stock` : lowStock ? `${available} left` : `${available} in stock`}
                       </span>
                     </span>
                   </span>
@@ -563,6 +594,7 @@ export default function POS() {
             <button className="btn btn-outline btn-secondary" onClick={() => window.print()} aria-label="Print receipt"><Printer className="size-4" aria-hidden="true" />Print receipt</button>
             <button className="btn btn-primary" onClick={nextCustomer}>Next customer</button>
           </>}>
+          {receipt.offline && <p className="note-partial mb-3" role="status">Saved on this device. It will upload by itself when the internet is back.</p>}
           <div className="text-center mb-3">
             <div className="text-base-content/60">{receipt.payment_method === 'utang' ? 'Charged to Utang' : receipt.payment_method === 'ewallet' ? 'Paid with GCash / Maya' : 'Change (Sukli)'}</div>
             {receipt.payment_method === 'utang'

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { TriangleAlert } from 'lucide-react';
+import { CalendarClock, TriangleAlert } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useDebounced, useFetch } from '../lib/hooks.js';
-import { REASONS, formatDateTime } from '../lib/format.js';
+import { REASONS, formatDateTime, formatDay } from '../lib/format.js';
 import { pesos } from '../lib/money.js';
 import ScannerStatus from '../components/ScannerStatus.jsx';
 import Modal from '../components/Modal.jsx';
@@ -36,6 +36,7 @@ function AdjustModal({ product, onClose, onSaved, initialReason = 'new_delivery'
   const [qty, setQty] = useState('');
   const [dir, setDir] = useState('add');
   const [note, setNote] = useState('');
+  const [expiryText, setExpiryText] = useState(null);   // null until changed
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -48,6 +49,9 @@ function AdjustModal({ product, onClose, onSaved, initialReason = 'new_delivery'
     else delta = dir === 'add' ? n : -n;
   }
   const after = delta !== null ? current + delta : null;
+  // Only these two reasons usually change which items are on the shelf.
+  const asksExpiry = reason === 'new_delivery' || reason === 'expired';
+  const expiry = expiryText ?? (after === 0 ? '' : currentProduct?.expiry_date ?? '');
   let problem = null;
   if (qty !== '' && n === null) problem = 'Enter a whole number.';
   else if (delta === 0) problem = 'This matches the current stock.';
@@ -69,7 +73,7 @@ function AdjustModal({ product, onClose, onSaved, initialReason = 'new_delivery'
           return;
         }
       }
-      await api(`/api/products/${product.id}/stock-adjustments`, { method: 'POST', body: { delta, reason, ...(note.trim() ? { note: note.trim() } : {}) } });
+      await api(`/api/products/${product.id}/stock-adjustments`, { method: 'POST', body: { delta, reason, ...(note.trim() ? { note: note.trim() } : {}), ...(asksExpiry ? { expiry_date: expiry || null } : {}) } });
       onSaved();
     } catch (e) { setError(e.message); setBusy(false); }
   };
@@ -88,6 +92,9 @@ function AdjustModal({ product, onClose, onSaved, initialReason = 'new_delivery'
       <div className="mb-3"><label className="label-text block font-medium" htmlFor="qty">{LABEL[reason]}</label>
         <input id="qty" className={`input input-bordered w-full ${problem ? 'input-error' : ''}`} inputMode="numeric" disabled={busy} value={qty} onChange={(e) => { setQty(e.target.value); setError(null); }} />
         {problem && <div className="text-sm text-error">{problem}</div>}</div>
+      {asksExpiry && <div className="mb-3"><label className="label-text block font-medium" htmlFor="adjust-expiry">Earliest expiry date on the shelf (optional)</label>
+        <input id="adjust-expiry" type="date" className="input input-bordered w-full" disabled={busy} value={expiry} onChange={(e) => setExpiryText(e.target.value)} />
+        <div className="text-sm text-base-content/60">Leave it empty for products that do not expire.</div></div>}
       <div className="mb-3"><label className="label-text block font-medium" htmlFor="note">Note {reason === 'other' ? '(required)' : '(optional)'}</label>
         <input id="note" className="input input-bordered w-full" maxLength={500} disabled={busy} value={note} onChange={(e) => setNote(e.target.value)} /></div>
       {after !== null && !problem && delta !== 0 && <div className="alert alert-info mb-0">Stock will change from <strong>{current}</strong> to <strong>{after}</strong> ({delta > 0 ? '+' : ''}{delta}).</div>}
@@ -141,11 +148,12 @@ function StockTab() {
   const [page, setPage] = useState(1);
   const pageSize = 15;
   const low = useFetch(() => api('/api/inventory/low-stock'), []);
+  const expiring = useFetch(() => api('/api/inventory/expiring'), []);
   const list = useFetch(() => api(`/api/products?page=${page}&pageSize=${pageSize}&search=${encodeURIComponent(q)}`), [page, q]);
   const [adjusting, setAdjusting] = useState(null);
   const [unpacking, setUnpacking] = useState(null);
   const [scannerStatus, setScannerStatus] = useState({ kind: 'ready', text: 'Ready' });
-  const done = () => { setAdjusting(null); setUnpacking(null); low.reload(); list.reload(); };
+  const done = () => { setAdjusting(null); setUnpacking(null); low.reload(); expiring.reload(); list.reload(); };
   const rows = list.data?.data ?? [];
   const onBarcodeScan = async (barcode) => {
     setScannerStatus({ kind: 'processing', text: 'Processing' });
@@ -173,6 +181,15 @@ function StockTab() {
           </div>
         </div>
       </div>
+      {expiring.data?.data.length > 0 && <div className="card mb-3 border border-base-300 bg-base-100 shadow-sm">
+        <div className="flex items-center gap-2 border-b border-base-300 bg-base-100 px-4 py-3"><CalendarClock className="size-4 text-warning" aria-hidden="true" /><strong>Expired or expiring within 30 days</strong> <span className="badge badge-warning ms-1">{expiring.data.data.length}</span></div>
+        <ul className="divide-y divide-base-300 px-4">{expiring.data.data.map((p) => (
+          <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+            <span className="min-w-0"><strong className="font-semibold">{p.name}</strong><span className={`block text-sm ${p.expired ? 'text-error' : 'text-base-content/70'}`}>{p.expired ? 'Expired' : 'Expires'} {formatDay(p.expiry_date)}, {p.stock_qty} in stock</span></span>
+            <button className="btn btn-sm btn-outline btn-primary" onClick={() => setAdjusting({ ...p, expiredStock: p.expired })}>{p.expired ? 'Remove expired' : 'Adjust stock'}<span className="sr-only"> {p.name}</span></button>
+          </li>))}</ul>
+      </div>}
+      <ErrorAlert error={expiring.error} onRetry={expiring.reload} />
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-sm text-base-content/70">Search, or scan a barcode to open a product.</span>
         <ScannerStatus status={scannerStatus} />
@@ -198,7 +215,7 @@ function StockTab() {
               </td></tr>))}</tbody></table></div>
         {list.data && rows.length === 0 && <Empty>No products found.</Empty>}
         <div className="border-t border-base-300 px-4 py-3"><Pagination page={page} pageSize={pageSize} total={list.data?.total ?? 0} onPage={setPage} /></div></div>
-      {adjusting && <AdjustModal product={adjusting} initialReason={adjusting.count ? 'stock_count_correction' : 'new_delivery'} onClose={() => setAdjusting(null)} onSaved={done} />}
+      {adjusting && <AdjustModal product={adjusting} initialReason={adjusting.count ? 'stock_count_correction' : adjusting.expiredStock ? 'expired' : 'new_delivery'} onClose={() => setAdjusting(null)} onSaved={done} />}
       {unpacking && <UnpackModal product={unpacking} onClose={() => setUnpacking(null)} onSaved={done} />}
     </>
   );
