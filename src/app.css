@@ -312,3 +312,6 @@
 .login-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; }
 .login-options a { display: inline-flex; min-height: 2.25rem; align-items: center; color: var(--leaf); font-weight: 600; }
 .login-options a:hover { text-decoration: underline; }
+.message-preview { padding: .75rem 1rem; border-radius: .5rem; background: var(--leaf-tint); white-space: pre-line; overflow-wrap: anywhere; user-select: all; }
+.manage-cashier > * + * { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.manage-cashier h3 { font-size: 1.0625rem; font-weight: 600; }

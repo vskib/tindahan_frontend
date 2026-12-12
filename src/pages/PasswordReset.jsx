@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AuthShell from '../components/AuthShell.jsx';
 import { Spin } from '../components/Ui.jsx';
+import SendButtons from '../components/SendButtons.jsx';
+import { askOwnerText } from '../lib/cashierAccount.js';
 import { authLink } from '../lib/authLink.js';
 import { noConnection, passwordProblem } from '../lib/messages.js';
 import { rememberedEmail } from '../lib/rememberLogin.js';
@@ -13,6 +15,7 @@ export function ForgotPassword() {
   const [email, setEmail] = useState(rememberedEmail);
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState('');
+  const [isCashier, setIsCashier] = useState(false);
   const [error, setError] = useState(null);
   const submit = async (e) => {
     e.preventDefault();
@@ -25,9 +28,17 @@ export function ForgotPassword() {
     else setError(failure.status === 429 ? 'Please wait a few minutes before asking for another link.' : 'The email could not be sent. Check the address and try again.');
   };
   return (
-    <AuthShell title="Forgot your password?" intro="We will email you a link to make a new one." back={SIGN_IN}>
+    <AuthShell title="Forgot your password?" intro={isCashier ? 'The store owner can give you a new one.' : 'We will email you a link to make a new one.'} back={SIGN_IN}>
+      <div className="filter-pills mt-5" role="group" aria-label="Who are you?">{[[false, 'I am the owner'], [true, 'I am a cashier']].map(([value, label]) => (
+        <button key={label} type="button" aria-pressed={isCashier === value} onClick={() => { setIsCashier(value); setError(null); }}>{label}</button>))}</div>
       {error && <div className="alert alert-error login-alert" role="alert">{error}</div>}
-      {sentTo ? (
+      {isCashier ? (
+        <div className="login-form">
+          <p>Talk to the owner, or send them this message. They will make a new password for you in a minute.</p>
+          <p className="message-preview">{askOwnerText(email)}</p>
+          <SendButtons text={askOwnerText(email)} hint="Send it in Messenger, Viber or a text." />
+        </div>
+      ) : sentTo ? (
         <div className="login-form" role="status">
           <p>If <strong>{sentTo}</strong> has an account, a link is on its way. Open it on this device. It can take a few minutes; check the spam folder too.</p>
           <button type="button" className="btn btn-outline" onClick={() => setSentTo('')}>Use a different email</button>
@@ -41,7 +52,6 @@ export function ForgotPassword() {
           <button className="btn btn-primary login-submit" disabled={busy}>{busy && <Spin />}Email me the link</button>
         </form>
       )}
-      <div className="login-form-footer">Cashier? The store owner can also give you a new password from My account.</div>
     </AuthShell>
   );
 }

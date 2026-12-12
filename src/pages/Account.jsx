@@ -6,9 +6,8 @@ import { useFetch, useOffline } from '../lib/hooks.js';
 import { passwordProblem } from '../lib/messages.js';
 import { pendingSales } from '../lib/offlineSales.js';
 import PinInput, { pinOk } from '../components/PinInput.jsx';
-import Modal from '../components/Modal.jsx';
-import { ErrorAlert, Spin } from '../components/Ui.jsx';
-import { SkeletonRows } from '../components/Skeletons.jsx';
+import ManageCashiers from '../components/ManageCashiers.jsx';
+import { Spin } from '../components/Ui.jsx';
 
 function ChangePassword() {
   const [pw, setPw] = useState(''); const [pw2, setPw2] = useState('');
@@ -68,90 +67,6 @@ function PinCard({ isOwner }) {
   );
 }
 
-function NewCashierPassword({ user, onClose, onSaved }) {
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false); const [error, setError] = useState(null);
-  const submit = async (e) => {
-    e.preventDefault();
-    if (busy) return;
-    if (password.length < 10) { setError('Use at least 10 characters.'); return; }
-    setBusy(true); setError(null);
-    try { await api(`/api/users/${user.id}`, { method: 'PATCH', body: { password } }); onSaved(); }
-    catch (err) { setError(err.message); setBusy(false); }
-  };
-  return (
-    <Modal title={`New password for ${user.full_name}`} onClose={onClose}
-      footer={<><button className="btn btn-outline" onClick={onClose} disabled={busy}>Cancel</button><button className="btn btn-primary" form="new-cashier-password" disabled={busy}>{busy && <Spin />}Save password</button></>}>
-      <form id="new-cashier-password" onSubmit={submit}>
-        {error && <div role="alert" className="alert alert-error mb-3">{error}</div>}
-        <label className="label-text block font-medium" htmlFor="ncp">New password</label>
-        <input id="ncp" type="text" autoComplete="off" spellCheck={false} className="input input-bordered w-full" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <p className="mt-1 text-sm text-base-content/70">Use at least 10 characters. Tell it to {user.full_name} privately; they can change it in My account.</p>
-      </form>
-    </Modal>
-  );
-}
-
-function AddCashier({ onClose, onSaved }) {
-  const [f, setF] = useState({ full_name: '', email: '', password: '' });
-  const [showPassword, setShowPassword] = useState(false);
-  const [busy, setBusy] = useState(false); const [error, setError] = useState(null);
-  const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
-  const submit = async (e) => {
-    e.preventDefault();
-    if (busy) return;
-    setBusy(true); setError(null);
-    try { await api('/api/users', { method: 'POST', body: { ...f, full_name: f.full_name.trim(), email: f.email.trim() } }); onSaved(); }
-    catch (err) { setError(err.fields?.length ? err.fields.map((x) => `${{ full_name: 'Full name', email: 'Email', password: 'Password' }[x.path] ?? 'Details'}: ${x.message}`).join(' ') : err.message); setBusy(false); }
-  };
-  return (
-    <Modal title="Add cashier account" onClose={onClose}
-      footer={<><button className="btn btn-outline btn-secondary" onClick={onClose} disabled={busy}>Cancel</button><button className="btn btn-primary" form="cashier-form" disabled={busy}>{busy && <Spin />}Create account</button></>}>
-      <form id="cashier-form" onSubmit={submit}>
-        {error && <div className="alert alert-error">{error}</div>}
-        <div className="mb-3"><label className="label-text block font-medium" htmlFor="cn">Full name</label><input id="cn" className="input input-bordered w-full" required value={f.full_name} onChange={set('full_name')} /></div>
-        <div className="mb-3"><label className="label-text block font-medium" htmlFor="ce">Email (used to sign in)</label><input id="ce" type="email" className="input input-bordered w-full" required value={f.email} onChange={set('email')} /></div>
-        <div className="mb-1"><label className="label-text block font-medium" htmlFor="cp">Temporary password</label><div className="join w-full"><input id="cp" type={showPassword ? 'text' : 'password'} autoComplete="new-password" className="input input-bordered join-item w-full" required minLength={10} value={f.password} onChange={set('password')} /><button type="button" className="btn btn-outline join-item" aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>{showPassword ? 'Hide' : 'Show'}</button></div>
-          <div className="text-sm text-base-content/60">Use at least 10 characters. Share it privately with the cashier; they can change it in My account.</div></div>
-      </form>
-    </Modal>
-  );
-}
-
-function Staff({ myId }) {
-  const users = useFetch(() => api('/api/users'), []);
-  const [adding, setAdding] = useState(false);
-  const [error, setError] = useState(null);
-  const [busyId, setBusyId] = useState(null);
-  const [resetting, setResetting] = useState(null);
-  const [saved, setSaved] = useState('');
-  const toggle = async (u) => {
-    if (u.is_active && !window.confirm(`Disable ${u.full_name}? They will be signed out and unable to sign in.`)) return;
-    setBusyId(u.id); setError(null);
-    try { await api(`/api/users/${u.id}`, { method: 'PATCH', body: { is_active: !u.is_active } }); users.reload(); }
-    catch (e) { setError(e.message); } finally { setBusyId(null); }
-  };
-  return (
-    <div className="card mb-3 border border-base-300 bg-base-100 shadow-sm">
-      <div className="flex items-center justify-between border-b border-base-300 px-4 py-3"><strong>Staff accounts</strong><button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>+ Add cashier</button></div>
-      <div className="card-body p-0">
-        {error && <div className="alert alert-error m-3">{error}</div>}
-        {saved && <div role="status" className="alert alert-success m-3">{saved}</div>}
-        <ErrorAlert error={users.error} onRetry={users.reload} />
-        <div className="overflow-x-auto"><table className="table stack-table mb-0"><tbody>
-          {users.loading && !users.data && <SkeletonRows rows={3} cells={[{ kind: 'title', w: '8rem', second: ['11rem'] }, { label: 'Role', w: '4rem' }, { label: 'Status', kind: 'badge', w: '4rem' }, { kind: 'actions', buttons: ['8rem', '5rem'] }]} />}
-          {users.data?.data.map((u) => (
-            <tr key={u.id}><td className="stack-title">{u.full_name}<div className="text-sm font-normal text-base-content/60">{u.email}</div></td><td data-label="Role">{u.role === 'owner' ? 'Owner' : 'Cashier'}</td>
-              <td data-label="Status">{u.is_active ? <span className="badge badge-success">Active</span> : <span className="badge badge-neutral">Disabled</span>}</td>
-              <td className="stack-actions text-right"><div className="flex flex-wrap gap-2 md:justify-end">{u.role === 'cashier' && <button className="btn btn-sm btn-outline" onClick={() => { setSaved(''); setResetting(u); }}>New password</button>}{u.id !== myId && <button className="btn btn-sm btn-outline btn-secondary" disabled={busyId === u.id} onClick={() => toggle(u)}>{u.is_active ? 'Disable' : 'Enable'}</button>}</div></td></tr>))}
-        </tbody></table></div>
-      </div>
-      {resetting && <NewCashierPassword user={resetting} onClose={() => setResetting(null)} onSaved={() => { setSaved(`Password changed for ${resetting.full_name}.`); setResetting(null); }} />}
-      {adding && <AddCashier onClose={() => setAdding(false)} onSaved={() => { setAdding(false); users.reload(); }} />}
-    </div>
-  );
-}
-
 export default function Account() {
   const { profile, email, logout, isOwner } = useAuth();
   const offline = useOffline();
@@ -172,6 +87,7 @@ export default function Account() {
           <button className="btn btn-ghost" disabled={offline} onClick={() => signOut({ everywhere: true })}>Sign out on all devices</button>
         </div>
       </div></div>
+      {isOwner && <ManageCashiers />}
       <section className="card mb-3 border border-base-300 bg-base-100 shadow-sm" aria-labelledby="access-title">
         <div className="border-b border-base-300 px-4 py-3"><strong id="access-title">Store permissions</strong></div>
         <div className="card-body grid gap-4 sm:grid-cols-2">
@@ -198,7 +114,6 @@ export default function Account() {
       </section>
       <PinCard isOwner={isOwner} />
       <ChangePassword />
-      {isOwner && <Staff myId={profile.id} />}
     </div>
   );
 }

@@ -24,7 +24,7 @@ describe('Account permissions', () => {
     expect(screen.getByText('Manage products and inventory')).toBeInTheDocument();
     expect(screen.getByText('View all sales and store reports')).toBeInTheDocument();
     expect(screen.getByText('Your role')).toBeInTheDocument();
-    expect(screen.getByText('Staff accounts')).toBeInTheDocument();
+    expect(screen.getByText('Manage cashiers')).toBeInTheDocument();
   });
 
   it('explains cashier access without showing owner staff controls', () => {
@@ -33,6 +33,6 @@ describe('Account permissions', () => {
     expect(screen.getByText('Process sales and print receipts')).toBeInTheDocument();
     expect(screen.getByText(/^View your own sales history/)).toBeInTheDocument();
     expect(screen.getByText('Your role')).toBeInTheDocument();
-    expect(screen.queryByText('Staff accounts')).not.toBeInTheDocument();
+    expect(screen.queryByText('Manage cashiers')).not.toBeInTheDocument();
   });
 });
