@@ -181,7 +181,7 @@ export default function Landing() {
     <div className="lp" id="home">
       <header className="lp-nav">
         <div className="lp-wrap">
-          <SectionLink to="home" className="lp-brand" aria-label="TindaFlow home"><img src="/logo.webp" alt="" />TindaFlow</SectionLink>
+          <SectionLink to="home" className="lp-brand" aria-label="TindaFlow home"><img src="/logo.svg" alt="" /></SectionLink>
           <nav aria-label="Main navigation">
             <SectionLink to="features">Features</SectionLink>
             <SectionLink to="how-it-works">How it works</SectionLink>
@@ -234,7 +234,7 @@ export default function Landing() {
 
         <section className="lp-section" id="guide">
           <div className="lp-wrap lp-guide">
-            <div className="lp-booklet" aria-hidden="true"><img src="/logo.webp" alt="" /><strong>Gabay sa paggamit</strong><span>TindaFlow</span></div>
+            <div className="lp-booklet" aria-hidden="true"><img src="/icon.svg" alt="" /><strong>Gabay sa paggamit</strong><span>TindaFlow</span></div>
             <div>
               <h2>May gabay para sa may-ari at tindera</h2>
               <p>A short PDF manual you can print or keep on your phone.</p>
@@ -254,6 +254,7 @@ export default function Landing() {
 
       <footer className="lp-footer">
         <div className="lp-wrap">
+          <img src="/logo-full-white.svg" alt="TindaFlow: POS at inventory para sa sari-sari store" width="320" height="80" loading="lazy" />
           <p>© {new Date().getFullYear()} TindaFlow. Gawa para sa mga suki at tindera.</p>
           <nav aria-label="Footer">
             <SectionLink to="features">Features</SectionLink>

@@ -25,7 +25,7 @@
 .lp-nav nav > * { min-height: 2.75rem; display: inline-flex; align-items: center; cursor: pointer; }
 .lp-nav nav > :hover { color: var(--leaf); text-decoration: underline; text-underline-offset: .3em; }
 .lp-brand { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .6rem; font-size: 1.25rem; font-weight: 650; }
-.lp-brand img { width: 2.5rem; height: 2.5rem; object-fit: contain; }
+.lp-brand img { width: auto; height: 2.75rem; }
 
 .lp-hero { overflow: hidden; color: #fff; background: var(--shade); }
 .lp-hero .lp-wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: clamp(2rem, 6vw, 5rem); padding-block: 2.5rem 3rem; }
@@ -81,7 +81,7 @@
 
 .lp-guide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: center; gap: 2rem clamp(2rem, 7vw, 6rem); }
 .lp-booklet { display: flex; width: min(100%, 17rem); aspect-ratio: 5 / 7; flex-direction: column; justify-self: center; gap: .5rem; padding: 1.5rem; border-left: 10px solid #d9ad14; border-radius: .25rem .5rem .5rem .25rem; background: var(--karton); }
-.lp-booklet img { width: 4.5rem; height: 4.5rem; padding: .3rem; border-radius: .5rem; background: #fff; object-fit: contain; }
+.lp-booklet img { width: 4.5rem; height: 4.5rem; }
 .lp-booklet strong { margin-top: auto; font-size: 2.125rem; font-weight: 700; line-height: 1.05; }
 .lp-guide p { margin-top: .75rem; }
 .lp-guide ul { display: grid; gap: .625rem; margin-block: 1.5rem 1.75rem; }
@@ -92,6 +92,7 @@
 .lp-final .lp-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.75rem; }
 .lp-footer { color: #d3e2d9; background: var(--shade); font-size: 1rem; }
 .lp-footer .lp-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 2rem; padding-block: 1.25rem; border-top: 1px solid rgb(255 255 255 / .2); }
+.lp-footer img { width: 16rem; height: auto; }
 .lp-footer nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
 .lp-footer a { display: inline-flex; min-height: 2.5rem; align-items: center; }
 .lp-footer a:hover { color: #fff; text-decoration: underline; }

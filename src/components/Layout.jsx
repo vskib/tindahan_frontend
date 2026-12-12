@@ -58,8 +58,8 @@ export default function Layout() {
       <header className="app-topbar sticky top-0 z-30 border-b border-base-300 bg-base-100/95 px-4 sm:px-6 xl:col-span-2 xl:row-start-1 xl:px-7">
         <div className="flex min-h-[58px] items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
-            <img className="size-8 shrink-0 rounded-lg bg-white object-contain p-1" src="/logo.webp" alt="" />
-            <span className="hidden font-bold tracking-tight sm:inline">TindaFlow</span>
+            <img className="size-10 shrink-0 sm:hidden" src="/icon.svg" alt="TindaFlow" />
+            <img className="app-wordmark hidden sm:block" src="/logo-white.svg" alt="TindaFlow" />
             <span className="hidden text-white/35 sm:inline">/</span>
             <span className="truncate text-sm font-medium">{activeItem?.label ?? 'Store'}</span>
           </div>

@@ -28,8 +28,7 @@ export default function Login() {
     <main className="login-page">
       <section className="login-story">
         <Link className="login-brand" to="/" aria-label="TindaFlow home page">
-          <img src="/logo.webp" alt="" />
-          <span>TindaFlow</span>
+          <img src="/logo-white.svg" alt="" />
         </Link>
         <div className="login-story-copy">
           <h1>Ready to open the store?</h1>
