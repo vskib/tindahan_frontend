@@ -57,3 +57,46 @@ it('warns right away when another product already has the barcode', async () => 
   await scan();
   await waitFor(() => expect(screen.getByText('Bear Brand already uses this barcode.')).toBeInTheDocument());
 });
+
+const withCategories = async () => {
+  apiMock.mockImplementation(async (path) => (path === '/api/product-categories' ? { data: [{ id: 'c1', name: 'Snacks' }, { id: 'c2', name: 'Dairy' }] } : { data: [], total: 0 }));
+  const user = userEvent.setup();
+  render(<Products />);
+  await screen.findAllByRole('option', { name: 'Snacks' });
+  await user.click(screen.getByRole('button', { name: 'Add product' }));
+  await user.type(screen.getByLabelText('Product name'), 'Egg');
+  await user.type(screen.getByLabelText(/price \(₱\)/i), '9');
+  await user.type(screen.getByLabelText('Cost (₱)'), '7');
+  return user;
+};
+const posted = (path) => apiMock.mock.calls.filter(([url, options]) => url === path && options?.method === 'POST').map(([, options]) => options.body);
+
+it('saves the category chosen from the list', async () => {
+  const user = await withCategories();
+  await user.selectOptions(screen.getByLabelText('Category'), 'Dairy');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(posted('/api/products')).toEqual([expect.objectContaining({ name: 'Egg', category: 'Dairy' })]));
+  expect(posted('/api/product-categories')).toEqual([]);
+});
+
+it('adds a new category with the product, but never the same one twice', async () => {
+  const user = await withCategories();
+  apiMock.mockClear();
+  await user.selectOptions(screen.getByLabelText('Category'), 'New category…');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(screen.getByText('Type the new category, or choose one from the list.')).toBeInTheDocument();
+  await user.type(screen.getByLabelText('New category name'), 'Frozen');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(posted('/api/products')).toEqual([expect.objectContaining({ category: 'Frozen' })]));
+  expect(posted('/api/product-categories')).toEqual([{ name: 'Frozen' }]);
+});
+
+it('uses the category already there when it is typed again', async () => {
+  const user = await withCategories();
+  apiMock.mockClear();
+  await user.selectOptions(screen.getByLabelText('Category'), 'New category…');
+  await user.type(screen.getByLabelText('New category name'), 'snacks');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(posted('/api/products')).toEqual([expect.objectContaining({ category: 'Snacks' })]));
+  expect(posted('/api/product-categories')).toEqual([]);
+});

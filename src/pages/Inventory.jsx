@@ -192,7 +192,7 @@ function StockTab() {
       <ErrorAlert error={expiring.error} onRetry={expiring.reload} />
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-sm text-base-content/70">Search, or scan a barcode to open a product.</span>
-        <ScannerStatus status={scannerStatus} />
+        {scannerStatus.kind !== 'ready' && <ScannerStatus status={scannerStatus} />}
       </div>
       <input className="input input-bordered w-full mb-3" placeholder="Search products to adjust…" aria-label="Search products" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
       <ErrorAlert error={list.error} onRetry={list.reload} />

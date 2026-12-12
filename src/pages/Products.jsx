@@ -26,6 +26,8 @@ const FIELD_MAP = {
   expiry_date: 'expiry', cost_centavos: 'cost', initial_stock: 'stock', category: 'category', image_path: 'image',
 };
 
+const NEW_CATEGORY = ' new';   // no real category starts with a space
+
 function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcode = '' }) {
   const isNew = !product;
   const initialSaleMode = product?.sale_mode ?? (product?.pack_size != null ? 'bundle' : 'individual');
@@ -40,6 +42,8 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
     cost: product?.cost_centavos != null ? centavosToInput(product.cost_centavos) : '',
     stock: '0', threshold: String(product?.low_stock_threshold ?? 5), expiry: product?.expiry_date ?? '',
   });
+  const [newCategory, setNewCategory] = useState(false);
+  const categoryNames = [...new Set([...categoryOptions.map((item) => item.name), product?.category].filter(Boolean))];
   const [imageFile, setImageFile] = useState(null);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
@@ -70,6 +74,7 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
     if (!f.name.trim()) e.name = 'Enter a product name.';
     else if (f.name.trim().length > 120) e.name = 'Name is too long (maximum 120 characters).';
     if (f.barcode.trim().length > 64) e.barcode = 'Barcode is too long (maximum 64 characters).';
+    if (newCategory && !f.category.trim()) e.category = 'Type the new category, or choose one from the list.';
     if (f.category.trim().length > 50) e.category = 'Category is too long (maximum 50 characters).';
     const price = parsePesos(f.price);
     if (price === null || price < 1) e.price = 'Enter a price, such as 12 or 12.50.';
@@ -94,13 +99,19 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
     setBusy(true);
     let uploadedPath = null;
     try {
+      const typed = f.category.trim();
+      const known = newCategory && categoryNames.find((name) => name.toLowerCase() === typed.toLowerCase());
+      if (newCategory && !known) {
+        await api('/api/product-categories', { method: 'POST', body: { name: typed } })
+          .catch((err) => { if (err.code !== 'DUPLICATE_CATEGORY') throw err; });
+      }
       if (imageFile) uploadedPath = await uploadProductImage(imageFile);
       const common = {
         name: f.name.trim(), barcode: f.barcode.trim() || null, price_centavos: price,
         sale_mode: f.saleMode,
         pack_size: f.saleMode === 'bundle' ? Number(f.packSize) : null,
         pack_price_centavos: f.saleMode === 'bundle' ? price : null,
-        category: f.category.trim() || null,
+        category: known || typed || null,
         cost_centavos: cost, low_stock_threshold: Number(f.threshold), expiry_date: f.expiry || null,
         image_path: uploadedPath ?? product?.image_path ?? null,
       };
@@ -139,8 +150,20 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
           <input id="barcode" className={cls('barcode')} value={f.barcode} onChange={(e) => setBarcode(e.target.value)} />
           <button type="button" className="btn btn-outline btn-primary btn-square shrink-0" aria-label="Scan barcode with the camera" title="Scan barcode with the camera" onClick={() => setScanning(true)}><Camera className="size-5" aria-hidden="true" /></button>
         </div></Field>
-        <Field id="category" error={errors.category} label="Category"><input id="category" list="product-categories" className={cls('category')} value={f.category} onChange={set('category')} />
-          <datalist id="product-categories">{categoryOptions.map((category) => <option key={category.id} value={category.name} />)}</datalist></Field>
+        <Field id="category" error={errors.category} label="Category">
+          <select id="category" className={`select select-bordered w-full ${errors.category && !newCategory ? 'select-error' : ''}`} value={newCategory ? NEW_CATEGORY : f.category}
+            onChange={(e) => {
+              const isNewCategory = e.target.value === NEW_CATEGORY;
+              setNewCategory(isNewCategory);
+              setF((s) => ({ ...s, category: isNewCategory ? '' : e.target.value }));
+              setErrors((previous) => ({ ...previous, category: undefined }));
+            }}>
+            <option value="">No category</option>
+            {categoryNames.map((name) => <option key={name} value={name}>{name}</option>)}
+            <option value={NEW_CATEGORY}>New category…</option>
+          </select>
+          {newCategory && <input className={`${cls('category')} mt-2`} aria-label="New category name" placeholder="New category name" value={f.category} onChange={set('category')} autoFocus />}
+        </Field>
         <Field id="image" error={errors.image} label="Product image" hint="Optional. Photos are made smaller by themselves before saving.">
           <input id="image" type="file" accept={PRODUCT_IMAGE_TYPES.join(',')} className="file-input file-input-bordered w-full"
             onChange={(e) => {
