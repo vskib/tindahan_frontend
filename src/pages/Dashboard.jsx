@@ -7,7 +7,8 @@ import { addDays, formatDateTime, todayYmd } from '../lib/format.js';
 import { pesos } from '../lib/money.js';
 import { uncostedNote } from '../lib/profit.js';
 import { buildSalesTrend, buildSalesTrendPeriods } from '../lib/salesTrend.js';
-import { Empty, ErrorAlert, Loading } from '../components/Ui.jsx';
+import { Empty, ErrorAlert } from '../components/Ui.jsx';
+import { BarListSkeleton, DayBarsSkeleton, RecentSalesSkeleton, RestockSkeleton, TodaySkeleton, TrendSkeleton } from '../components/Skeletons.jsx';
 
 const dateLabel = (day, options) => new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', ...options })
   .format(new Date(`${day}T12:00:00Z`));
@@ -32,8 +33,8 @@ function Panel({ title, detail, action, children }) {
 }
 
 /** Loading, error and empty states shared by every chart. */
-function ChartState({ source, empty, children }) {
-  if (source.loading && !source.data) return <Loading variant="detail" />;
+function ChartState({ source, skeleton, empty, children }) {
+  if (source.loading && !source.data) return skeleton;
   if (source.error) return <div className="p-4"><ErrorAlert error={source.error} onRetry={source.reload} /></div>;
   return empty || children;
 }
@@ -65,7 +66,10 @@ function Today({ data }) {
   );
 }
 
+const InventoryLink = <Link className="link link-primary text-sm" to="/inventory">Open inventory</Link>;
+
 function Restock({ data }) {
+  if (!data) return <Panel title="Needs restocking" action={InventoryLink}><RestockSkeleton /></Panel>;
   const status = data.inventory_status;
   const segments = [
     { key: 'ok', label: 'In stock', value: status.available_count },
@@ -73,7 +77,7 @@ function Restock({ data }) {
     { key: 'out', label: 'Out of stock', value: status.out_of_stock_count },
   ];
   return (
-    <Panel title="Needs restocking" action={<Link className="link link-primary text-sm" to="/inventory">Open inventory</Link>}>
+    <Panel title="Needs restocking" action={InventoryLink}>
       <div className="px-4 pt-4">
         <div className="stock-strip" aria-hidden="true">
           {segments.filter((segment) => segment.value > 0).map((segment) => <span key={segment.key} className={`is-${segment.key}`} style={{ flexGrow: segment.value }} />)}
@@ -99,7 +103,7 @@ function DailySales({ rows, source }) {
   const max = Math.max(...rows.map((row) => row.total_centavos), 0);
   return (
     <Panel title="Daily sales summary" detail="Last 7 days, including today">
-      <ChartState source={source} empty={max === 0 && <NoSales>No sales in the last 7 days.</NoSales>}>
+      <ChartState source={source} skeleton={<DayBarsSkeleton />} empty={max === 0 && <NoSales>No sales in the last 7 days.</NoSales>}>
         <div className="day-bars" role="img" aria-label={`Daily total sales for the last seven days. ${rows.map((row) => `${dateLabel(row.day, { weekday: 'long' })} ${pesos(row.total_centavos)}`).join(', ')}`}>
           {rows.map((row) => (
             <div key={row.day} className="day-bar" title={`${dateLabel(row.day, { weekday: 'short', month: 'short', day: 'numeric' })}: ${pesos(row.total_centavos)}`}>
@@ -133,7 +137,7 @@ function SalesTrend({ rows, today, source }) {
             aria-pressed={period === value} onClick={() => setPeriod(value)}>{item.label}</button>
         ))}
       </div>}>
-      <ChartState source={source} empty={max === 0 && <NoSales>No sales in this period.</NoSales>}>
+      <ChartState source={source} skeleton={<TrendSkeleton />} empty={max === 0 && <NoSales>No sales in this period.</NoSales>}>
         <div className="trend" role="img" aria-label={`${label} sales trend, ${detail}. Highest ${pesos(max)}.`}>
           <div className="trend-axis"><span>{compactPesos(max)}</span><span>{compactPesos(max / 2)}</span><span>₱0</span></div>
           <div className="trend-plot">
@@ -188,22 +192,21 @@ export default function Dashboard() {
         </div>
       </div>
       <ErrorAlert error={d.error} onRetry={d.reload} />
-      {!x && d.loading && <Loading variant="dashboard" />}
-      {x && (
+      {(x || d.loading) && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <Today data={x} />
+          {x ? <Today data={x} /> : <TodaySkeleton />}
           <Restock data={x} />
           <DailySales rows={trendRows.slice(-7)} source={trend} />
           <SalesTrend rows={trendRows} today={today} source={trend} />
           <Panel title="Best-selling products" detail="By quantity, previous 30 days">
-            <ChartState source={productSales} empty={bestSellers.length === 0 && <Empty>No products sold in the previous 30 days.</Empty>}><BarList rows={bestSellers} /></ChartState>
+            <ChartState source={productSales} skeleton={<BarListSkeleton rows={10} />} empty={bestSellers.length === 0 && <Empty>No products sold in the previous 30 days.</Empty>}><BarList rows={bestSellers} /></ChartState>
           </Panel>
           <Panel title="Sales by category" detail="By amount, previous 30 days">
-            <ChartState source={productSales} empty={categories.length === 0 && <Empty>No sales by category in the previous 30 days.</Empty>}><BarList rows={categories} /></ChartState>
+            <ChartState source={productSales} skeleton={<BarListSkeleton rows={7} />} empty={categories.length === 0 && <Empty>No sales by category in the previous 30 days.</Empty>}><BarList rows={categories} /></ChartState>
           </Panel>
           <div className="lg:col-span-2">
             <Panel title="Recent sales" action={<Link className="link link-primary text-sm" to="/sales">All sales</Link>}>
-              {x.recent_sales.length === 0 ? <Empty>No sales yet.</Empty> : (
+              {!x ? <RecentSalesSkeleton /> : x.recent_sales.length === 0 ? <Empty>No sales yet.</Empty> : (
                 <ul className="divide-y divide-base-300 px-4">{x.recent_sales.map((s) => (
                   <li key={s.id} className="flex items-center justify-between gap-3 py-2">
                     <span className="min-w-0"><span className="block">{formatDateTime(s.created_at)}</span><span className="block text-sm text-base-content/70"><span>{s.txn_no}</span>{s.cashier?.full_name && `, ${s.cashier.full_name}`}</span></span>

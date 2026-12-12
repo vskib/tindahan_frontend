@@ -4,7 +4,8 @@ import { supabase } from '../lib/supabase.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useFetch } from '../lib/hooks.js';
 import Modal from '../components/Modal.jsx';
-import { ErrorAlert, Loading, Spin } from '../components/Ui.jsx';
+import { ErrorAlert, Spin } from '../components/Ui.jsx';
+import { SkeletonRows } from '../components/Skeletons.jsx';
 
 function ChangePassword() {
   const [pw, setPw] = useState(''); const [pw2, setPw2] = useState('');
@@ -73,8 +74,8 @@ function Staff({ myId }) {
       <div className="card-body p-0">
         {error && <div className="alert alert-error m-3">{error}</div>}
         <ErrorAlert error={users.error} onRetry={users.reload} />
-        {users.loading && !users.data && <Loading variant="table" />}
         <div className="overflow-x-auto"><table className="table mb-0"><tbody>
+          {users.loading && !users.data && <SkeletonRows rows={3} cells={[{ w: '8rem', second: ['11rem'] }, { w: '4rem' }, { kind: 'badge', w: '4rem' }, { kind: 'actions', buttons: ['5rem'] }]} />}
           {users.data?.data.map((u) => (
             <tr key={u.id}><td>{u.full_name}<div className="text-base-content/60 text-sm">{u.email}</div></td><td>{u.role === 'owner' ? 'Owner' : 'Cashier'}</td>
               <td>{u.is_active ? <span className="badge badge-success">Active</span> : <span className="badge badge-neutral">Disabled</span>}</td>

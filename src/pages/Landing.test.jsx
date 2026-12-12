@@ -52,7 +52,7 @@ describe('Landing user guide download', () => {
     await user.type(screen.getByRole('spinbutton', { name: 'Cash received' }), '50');
 
     expect(screen.getByText('₱10.00')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Complete Sale' }));
+    await user.click(screen.getByRole('button', { name: 'Complete sale' }));
     expect(screen.getByRole('status')).toHaveTextContent('Demo sale complete. Salamat!');
   });
 

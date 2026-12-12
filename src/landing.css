@@ -1,0 +1,119 @@
+/* The public front page. Shares its colours, sachets and price tags with the app (app.css). */
+.lp { color: var(--ink); background: #fff; font-size: 1.0625rem; line-height: 1.55; }
+.lp-wrap { width: min(100% - 2.5rem, 72rem); margin-inline: auto; }
+.lp :is(h1, h2, h3) { font-weight: 650; line-height: 1.12; text-wrap: balance; }
+.lp h2 { max-width: 22ch; font-size: clamp(1.875rem, 1.4rem + 2vw, 2.75rem); }
+.lp h3 { font-size: 1.5rem; }
+.lp :is(a, button, input):focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
+.lp :is(.lp-hero, .lp-final, .lp-footer) :is(a, button):focus-visible { outline-color: var(--karton); }
+.lp .lp-order :is(button, input):focus-visible { outline-color: var(--leaf); }
+
+.lp-btn { display: inline-flex; min-height: 3rem; align-items: center; justify-content: center; gap: .5rem; padding: .5rem 1.25rem; border-radius: .5rem; font-weight: 600; text-align: center; cursor: pointer; }
+.lp-btn:disabled { cursor: not-allowed; }
+.lp-btn-leaf { color: #fff; background: var(--leaf); }
+.lp-btn-leaf:hover { background: #0e4a26; }
+.lp-btn-leaf:disabled { color: #4a5568; background: #dde6e0; }
+.lp-btn-karton { color: var(--ink); background: var(--karton); }
+.lp-btn-karton:hover { background: #ffe373; }
+.lp-btn-clear { border: 1px solid rgb(255 255 255 / .55); color: #fff; }
+.lp-btn-clear:hover { background: rgb(255 255 255 / .1); }
+
+.lp-nav { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--line); background: #fff; }
+.lp-nav .lp-wrap { display: flex; min-height: 4.25rem; align-items: center; gap: 1.5rem; }
+.lp-nav .lp-btn { min-height: 2.75rem; }
+.lp-nav nav { display: flex; align-items: center; gap: 1.75rem; margin-left: auto; }
+.lp-nav nav > * { min-height: 2.75rem; display: inline-flex; align-items: center; cursor: pointer; }
+.lp-nav nav > :hover { color: var(--leaf); text-decoration: underline; text-underline-offset: .3em; }
+.lp-brand { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .6rem; font-size: 1.25rem; font-weight: 650; }
+.lp-brand img { width: 2.5rem; height: 2.5rem; object-fit: contain; }
+
+.lp-hero { overflow: hidden; color: #fff; background: var(--shade); }
+.lp-hero .lp-wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: clamp(2rem, 6vw, 5rem); padding-block: 2.5rem 3rem; }
+.lp-hero h1 { font-size: clamp(2.375rem, 1.4rem + 3.6vw, 4rem); line-height: 1.04; }
+.lp-hero h1 span { display: block; }
+.lp-hero-copy > p { max-width: 46ch; margin-top: 1.25rem; color: #d3e2d9; font-size: 1.1875rem; }
+.lp-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
+
+.lp-demo { color: var(--ink); }
+/* The line the products hang from runs off the edge of the page, like the front of a store. */
+.lp-hang { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.lp-hang::before { position: absolute; top: 12px; right: -100vw; left: -1.5rem; border-top: 2px solid #d3e2d9; content: ""; }
+.lp-hang .pos-product-details { border: 0; }
+.lp-hang .price-tag { font-size: 1rem; }
+.lp-order { margin-top: 1rem; padding: 1rem 1.25rem 1.25rem; border-radius: .75rem; background: #fff; }
+.lp-order-lines { display: grid; min-height: 5.25rem; align-content: start; font-variant-numeric: tabular-nums; }
+.lp-order-lines > div, .lp-order-total, .lp-order-change { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
+.lp-order-lines > p { align-self: center; padding-block: 1.5rem; color: var(--ink-soft); }
+.lp-order-lines > .lp-order-done { display: flex; align-items: center; gap: .5rem; color: var(--leaf); font-weight: 600; }
+.lp-order-total { padding-block: .5rem; border-top: 1px solid var(--line); }
+.lp-order-total strong { font-size: 2rem; line-height: 1.1; }
+.lp-order label { display: block; margin-bottom: .25rem; font-weight: 600; }
+.lp-cash { display: flex; gap: .5rem; }
+.lp-cash > * { height: 2.75rem; border: 1px solid var(--line-strong); border-radius: .5rem; font-variant-numeric: tabular-nums; }
+.lp-cash input { width: 100%; min-width: 0; flex: 1; padding-inline: .75rem; }
+.lp-cash button { padding-inline: .75rem; font-weight: 600; cursor: pointer; }
+.lp-cash button:hover { background: var(--wall); }
+.lp-order-change { padding-block: .625rem; color: var(--leaf); font-weight: 600; }
+.lp-order-change strong { font-size: 1.5rem; }
+.lp-order .lp-btn { width: 100%; }
+.lp-demo-note { margin-top: .625rem; color: #d3e2d9; font-size: .9375rem; }
+
+.lp-section { padding-block: clamp(3.5rem, 8vw, 6.5rem); }
+.lp-section, #home { scroll-margin-top: 4.25rem; }
+.lp-section p { color: var(--ink-soft); }
+.lp-feature { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); align-items: center; gap: 1.5rem clamp(2rem, 5vw, 4.5rem); margin-top: clamp(2.5rem, 6vw, 4.5rem); }
+.lp-feature p { max-width: 42ch; margin-top: .75rem; }
+.lp-feature.is-phone { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-inline: clamp(1.25rem, 6vw, 5rem); border-radius: .75rem; background: var(--leaf-tint); }
+.lp-feature.is-phone > div { order: 1; }
+.lp-shot { width: 100%; height: auto; border: 1px solid var(--line-strong); border-radius: .75rem; }
+/* Cut off by the edge of the panel, so the phone can be shown at a readable size. */
+.lp-shot-phone { width: min(100%, 20rem); height: 27rem; margin: 2.5rem auto 0; border: 8px solid var(--ink); border-bottom: 0; border-radius: 1.75rem 1.75rem 0 0; object-fit: cover; object-position: top; }
+.lp-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(2rem, 5vw, 4.5rem); margin-top: clamp(3rem, 6vw, 4.5rem); }
+.lp-more > div { padding-block: 1.25rem; border-top: 1px solid var(--line); }
+.lp-more dt { font-size: 1.1875rem; font-weight: 650; }
+.lp-more dd { margin-top: .25rem; color: var(--ink-soft); }
+
+.lp-steps { background: var(--wall); }
+.lp-steps ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem clamp(1.5rem, 4vw, 3.5rem); margin-top: 2.5rem; }
+.lp-steps .price-tag { padding: .2rem .9rem .2rem 1.35rem; font-size: 1.5rem; }
+.lp-steps h3 { margin-top: 1rem; }
+.lp-steps p { margin-top: .5rem; }
+
+.lp-guide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: center; gap: 2rem clamp(2rem, 7vw, 6rem); }
+.lp-booklet { display: flex; width: min(100%, 17rem); aspect-ratio: 5 / 7; flex-direction: column; justify-self: center; gap: .5rem; padding: 1.5rem; border-left: 10px solid #d9ad14; border-radius: .25rem .5rem .5rem .25rem; background: var(--karton); }
+.lp-booklet img { width: 4.5rem; height: 4.5rem; padding: .3rem; border-radius: .5rem; background: #fff; object-fit: contain; }
+.lp-booklet strong { margin-top: auto; font-size: 2.125rem; font-weight: 700; line-height: 1.05; }
+.lp-guide p { margin-top: .75rem; }
+.lp-guide ul { display: grid; gap: .625rem; margin-block: 1.5rem 1.75rem; }
+.lp-guide li { display: flex; gap: .6rem; }
+.lp-guide li svg { flex: none; margin-top: .15em; color: var(--leaf); }
+
+.lp-final { padding-block: clamp(3rem, 6vw, 4.5rem); color: #fff; background: var(--shade); }
+.lp-final .lp-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.75rem; }
+.lp-footer { color: #d3e2d9; background: var(--shade); font-size: 1rem; }
+.lp-footer .lp-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 2rem; padding-block: 1.25rem; border-top: 1px solid rgb(255 255 255 / .2); }
+.lp-footer nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.lp-footer a { display: inline-flex; min-height: 2.5rem; align-items: center; }
+.lp-footer a:hover { color: #fff; text-decoration: underline; }
+.lp-error { position: fixed; right: 1rem; bottom: 1rem; left: 1rem; z-index: 20; width: fit-content; margin-inline: auto; padding: .875rem 1.25rem; border-radius: .5rem; color: #fff; background: #a31515; }
+
+@media (max-width: 900px) {
+  .lp-nav nav { display: none; }
+  .lp-nav .lp-btn { margin-left: auto; }
+  .lp-hero .lp-wrap, .lp-feature, .lp-guide { grid-template-columns: minmax(0, 1fr); }
+  .lp-steps ol { grid-template-columns: minmax(0, 1fr); }
+  .lp-feature.is-phone { grid-template-columns: minmax(0, 1fr); padding-top: 2rem; }
+  .lp-feature.is-phone > div { order: 0; }
+  .lp-shot-phone { margin-top: .5rem; }
+  .lp-booklet { width: 12rem; justify-self: start; }
+  .lp-booklet strong { font-size: 1.625rem; }
+}
+@media (max-width: 700px) {
+  .lp-wrap { width: calc(100% - 2rem); }
+  .lp-feature:not(.is-phone) .lp-shot { display: block; width: min(100%, 20rem); margin-inline: auto; border: 8px solid var(--ink); border-radius: 1.75rem; }
+  .lp-more { grid-template-columns: minmax(0, 1fr); }
+  .lp-actions .lp-btn { width: 100%; }
+  .lp-hang { gap: .5rem; }
+  .lp-hang .pos-product-details { padding: .5rem; }
+  .lp-hang .price-tag { padding-right: .35rem; font-size: .9375rem; }
+}

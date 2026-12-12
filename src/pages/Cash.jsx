@@ -6,7 +6,8 @@ import { todayYmd } from '../lib/format.js';
 import { parsePesos, pesos } from '../lib/money.js';
 import CashDrawer from '../components/CashDrawer.jsx';
 import Modal from '../components/Modal.jsx';
-import { Empty, ErrorAlert, Loading, Spin } from '../components/Ui.jsx';
+import { Empty, ErrorAlert, Spin } from '../components/Ui.jsx';
+import { ExpensesSkeleton } from '../components/Skeletons.jsx';
 
 function Expenses() {
   const today = todayYmd();
@@ -72,7 +73,7 @@ function Expenses() {
       </div>
       {rangeError && <div className="alert alert-warning mx-4 mb-4">{rangeError}</div>}
       <ErrorAlert error={expenses.error} onRetry={expenses.reload} />
-      {expenses.loading && !expenses.data ? <Loading variant="table" /> : rows.length === 0 ? <Empty>No expenses recorded for these dates.</Empty> : (
+      {expenses.loading && !expenses.data ? <ExpensesSkeleton /> : rows.length === 0 ? <Empty>No expenses recorded for these dates.</Empty> : (
         <ul className="divide-y divide-base-300 border-t border-base-300">{rows.map((row) => (
           <li key={row.id} className="flex items-center gap-3 px-4 py-2">
             <span className="min-w-0 flex-1"><span className="block">{row.description}</span><span className="block text-sm text-base-content/70">{row.expense_date}</span></span>

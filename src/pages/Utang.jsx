@@ -6,7 +6,8 @@ import { useFetch } from '../lib/hooks.js';
 import { formatDateTime } from '../lib/format.js';
 import { centavosToInput, parsePesos, pesos } from '../lib/money.js';
 import Modal from '../components/Modal.jsx';
-import { Empty, ErrorAlert, Loading, Spin } from '../components/Ui.jsx';
+import { Empty, ErrorAlert, Spin } from '../components/Ui.jsx';
+import { UtangDetailSkeleton, UtangSkeleton, UtangTotalSkeleton } from '../components/Skeletons.jsx';
 
 function NewCustomerModal({ onClose, onSaved }) {
   const [name, setName] = useState('');
@@ -123,13 +124,14 @@ export default function Utang() {
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div><h1 className="page-title">Customer credit (Utang)</h1>
+          {customers.loading && !customers.data && <UtangTotalSkeleton />}
           {people.length > 0 && <p className="mt-1">{totalOwed > 0
             ? <><strong className="text-xl text-error tabular-nums">{pesos(totalOwed)}</strong> owed by {owing} {owing === 1 ? 'customer' : 'customers'}</>
             : 'Nobody owes the store right now.'}</p>}</div>
         <button className="btn btn-primary" onClick={() => setShowNew(true)}><Plus className="size-4" aria-hidden="true" />Add customer</button>
       </div>
       <ErrorAlert error={customers.error} onRetry={customers.reload} />
-      {customers.loading && !customers.data && <Loading variant="table" />}
+      {customers.loading && !customers.data && <UtangSkeleton />}
       {customers.data && customers.data.data.length === 0 && (
         <div className="card border border-base-300 bg-base-100 p-6 text-center">
           <WalletCards className="mx-auto mb-2 size-8 text-primary" aria-hidden="true" />
@@ -160,7 +162,7 @@ export default function Utang() {
           <section className="utang-detail" aria-label="Customer Utang history">
             <button type="button" className="btn btn-ghost mb-2 lg:hidden" onClick={() => setDetailOpen(false)}><ChevronLeft className="size-4" aria-hidden="true" />All customers</button>
             {detail.error && <ErrorAlert error={detail.error} onRetry={detail.reload} />}
-            {detail.loading && !detail.data && <Loading variant="detail" />}
+            {detail.loading && !detail.data && <UtangDetailSkeleton />}
             {detail.data && selected && (
               <>
                 <div className="card mb-3 border border-base-300 bg-base-100">

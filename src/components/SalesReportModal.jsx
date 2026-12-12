@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Download, Printer } from 'lucide-react';
 import Modal from './Modal.jsx';
-import { ErrorAlert, Loading } from './Ui.jsx';
+import { ErrorAlert } from './Ui.jsx';
+import { ReportSkeleton } from './Skeletons.jsx';
 import { pesos } from '../lib/money.js';
 import { summarizeProfit, uncostedNote } from '../lib/profit.js';
 import { generateSalesReportPdf } from '../utils/generateSalesReportPdf.js';
@@ -65,7 +66,7 @@ export default function SalesReportModal({ onClose, from, to, profile, report, s
         </button>
         <button type="button" className="btn btn-ghost report-hide-print" onClick={onClose}>Close</button>
       </>}>
-      {loading && <Loading variant="detail" />}
+      {loading && <ReportSkeleton amounts={isOwner ? 3 : 1} />}
       <ErrorAlert error={error} />
       {!loading && !error && (
         <div className="sales-report-print space-y-5">

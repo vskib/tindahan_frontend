@@ -7,9 +7,19 @@ import { pesos } from '../lib/money.js';
 import ScannerStatus from '../components/ScannerStatus.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
-import { Empty, ErrorAlert, Loading, Spin } from '../components/Ui.jsx';
+import { Empty, ErrorAlert, Spin } from '../components/Ui.jsx';
+import { ButtonsSkeleton, LineSkeleton, SkeletonRows } from '../components/Skeletons.jsx';
 import { useHidBarcodeScanner } from '../components/BarcodeScanner.jsx';
 
+const STOCK_CELLS = [
+  { kind: 'title' }, { label: 'Barcode', w: '4.6rem' }, { label: 'Category', w: '4.25rem' }, { label: 'In stock', money: true, w: '1.25rem', badge: '4rem' },
+  { label: 'Alert at', money: true, w: '1rem' }, { label: 'Cost', money: true, w: '3rem' }, { label: 'Sale price', money: true, w: '3rem' },
+  { kind: 'actions', buttons: ['6.25rem', '4.5rem', '8.4rem'] },
+];
+const MOVEMENT_CELLS = [
+  { label: 'Date', w: '10rem' }, { label: 'Product', w: '8rem' }, { label: 'Change', money: true, w: '1.5rem' }, { label: 'Stock after', money: true, w: '1.5rem' },
+  { label: 'Reason', w: '5.5rem' }, { label: 'Note', w: '4rem' }, { label: 'By', w: '5rem' },
+];
 const ADJUST_REASONS = ['new_delivery', 'damaged', 'expired', 'stock_count_correction', 'other'];
 const LABEL = {
   new_delivery: 'Quantity received', damaged: 'Quantity damaged (removed)', expired: 'Quantity expired (removed)',
@@ -67,7 +77,7 @@ function AdjustModal({ product, onClose, onSaved, initialReason = 'new_delivery'
     <Modal title={`${reason === 'stock_count_correction' ? 'Count stock' : 'Adjust stock'}: ${product.name}`} onClose={onClose}
       footer={<><button className="btn btn-outline btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
         <button className="btn btn-primary" onClick={save} disabled={!canSave}>{busy && <Spin />}Save</button></>}>
-      {fresh.loading && !fresh.data ? <Loading variant="detail" /> : <ErrorAlert error={fresh.error} onRetry={fresh.reload} />}
+      {fresh.loading && !fresh.data ? <LineSkeleton w="11rem" /> : <ErrorAlert error={fresh.error} onRetry={fresh.reload} />}
       {current !== null && <p>Current system stock: <strong>{current}</strong>{reason === 'stock_count_correction' && ' · Enter the actual count.'}</p>}
       {error && <div className="alert alert-error">{error}</div>}
       <div className="mb-3"><label className="label-text block font-medium" htmlFor="reason">Reason</label>
@@ -158,6 +168,7 @@ function StockTab() {
           <ErrorAlert error={low.error} onRetry={low.reload} />
           {low.data && low.data.data.length === 0 && <span className="text-success">All products are sufficiently stocked.</span>}
           <div className="flex flex-wrap gap-2">
+            {low.loading && !low.data && <ButtonsSkeleton />}
             {low.data?.data.map((p) => <button key={p.id} className="btn btn-sm btn-outline btn-warning h-auto max-w-full py-1.5 text-left text-base-content" onClick={() => setAdjusting(p)}><span>{p.name}: <strong>{p.stock_qty === 0 ? 'out' : `${p.stock_qty} left`}</strong></span></button>)}
           </div>
         </div>
@@ -170,7 +181,7 @@ function StockTab() {
       <ErrorAlert error={list.error} onRetry={list.reload} />
       <div className="card border border-base-300 bg-base-100 shadow-sm"><div className="inventory-table-scroll overflow-x-auto">
         <table className="table stack-table mb-0"><thead><tr><th>Product</th><th>Barcode</th><th>Category</th><th className="text-right">In stock</th><th className="text-right">Alert at</th><th className="text-right">Cost</th><th className="text-right">Sale price</th><th className="text-right">Actions</th></tr></thead>
-          <tbody>{rows.map((p) => (
+          <tbody>{list.loading && !list.data && <SkeletonRows cells={STOCK_CELLS} />}{rows.map((p) => (
             <tr key={p.id}><td className="stack-title font-semibold">{p.name}</td><td data-label="Barcode" className="tabular-nums">{p.barcode ?? '—'}</td><td data-label="Category">{p.category || '—'}</td>
               <td data-label="In stock" className="money">{p.stock_qty} {p.stock_qty === 0
                 ? <span className="badge inventory-status-out ms-1">Out</span>
@@ -185,7 +196,6 @@ function StockTab() {
                 <button className="btn btn-sm btn-outline btn-secondary me-1" onClick={() => setUnpacking(p)}>Unpack</button>
                 <button className="btn btn-sm btn-primary" onClick={() => setAdjusting(p)}>Add / adjust stock</button>
               </td></tr>))}</tbody></table></div>
-        {list.loading && !list.data && <Loading variant="table" />}
         {list.data && rows.length === 0 && <Empty>No products found.</Empty>}
         <div className="border-t border-base-300 px-4 py-3"><Pagination page={page} pageSize={pageSize} total={list.data?.total ?? 0} onPage={setPage} /></div></div>
       {adjusting && <AdjustModal product={adjusting} initialReason={adjusting.count ? 'stock_count_correction' : 'new_delivery'} onClose={() => setAdjusting(null)} onSaved={done} />}
@@ -204,11 +214,10 @@ function HistoryTab() {
       <ErrorAlert error={list.error} onRetry={list.reload} />
       <div className="card border border-base-300 bg-base-100 shadow-sm"><div className="inventory-table-scroll overflow-x-auto">
         <table className="table stack-table mb-0"><thead><tr><th>Date</th><th>Product</th><th className="text-right">Change</th><th className="text-right">Stock after</th><th>Reason</th><th>Note</th><th>By</th></tr></thead>
-          <tbody>{rows.map((m) => (
+          <tbody>{list.loading && !list.data && <SkeletonRows cells={MOVEMENT_CELLS} />}{rows.map((m) => (
             <tr key={m.id}><td data-label="Date" className="whitespace-nowrap">{formatDateTime(m.created_at)}</td><td data-label="Product">{m.product?.name}</td>
               <td data-label="Change" className={`money font-semibold ${m.delta > 0 ? 'text-success' : 'text-error'}`}>{m.delta > 0 ? '+' : ''}{m.delta}</td>
               <td data-label="Stock after" className="money">{m.qty_after}</td><td data-label="Reason">{REASONS[m.reason] ?? m.reason}</td><td data-label="Note">{m.note || '—'}</td><td data-label="By">{m.user?.full_name}</td></tr>))}</tbody></table></div>
-        {list.loading && !list.data && <Loading variant="table" />}
         {list.data && rows.length === 0 && <Empty>No stock movements yet.</Empty>}
         <div className="border-t border-base-300 px-4 py-3"><Pagination page={page} pageSize={pageSize} total={list.data?.total ?? 0} onPage={setPage} /></div></div>
     </>

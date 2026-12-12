@@ -9,7 +9,8 @@ import { summarizeProfit, uncostedNote } from '../lib/profit.js';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import Receipt from '../components/Receipt.jsx';
-import { Empty, ErrorAlert, Loading } from '../components/Ui.jsx';
+import { Empty, ErrorAlert } from '../components/Ui.jsx';
+import { ReportTotalsSkeleton, SaleDetailSkeleton, SkeletonRows } from '../components/Skeletons.jsx';
 import SalesReportModal from '../components/SalesReportModal.jsx';
 
 const PAYMENTS = { cash: 'Cash', ewallet: 'GCash / Maya', utang: 'Utang' };
@@ -28,7 +29,7 @@ function SaleDetail({ id, onClose }) {
     <Modal title="Sale details" onClose={onClose}
       footer={<><button className="btn btn-outline btn-secondary" onClick={() => window.print()} disabled={!receipt}><Printer className="size-4" aria-hidden="true" />Print copy</button>
         <button className="btn btn-primary" onClick={onClose}>Close</button></>}>
-      {d.loading && !receipt && <Loading variant="detail" />}
+      {d.loading && !receipt && <SaleDetailSkeleton />}
       <ErrorAlert error={d.error} onRetry={d.reload} />
       {receipt && (
         <div className="space-y-4">
@@ -209,7 +210,10 @@ export default function Sales() {
         <div className="overflow-x-auto">
           <table className="table stack-table mb-0">
             <thead><tr><th>Date and time</th><th>Transaction no.</th><th>Cashier</th><th>Payment</th><th className="text-right">Total</th><th><span className="sr-only">Actions</span></th></tr></thead>
-            <tbody>{rows.map((s) => (
+            <tbody>{list.loading && !list.data && <SkeletonRows cells={[
+              { kind: 'title', w: '10.4rem' }, { label: 'Transaction', w: '10.6rem' }, { label: 'Cashier', w: '4.7rem' }, { label: 'Payment', w: '3rem', second: ['7.25rem', '5rem'] },
+              { label: 'Total', money: true, w: '4rem' }, { kind: 'actions', buttons: ['6.5rem'] },
+            ]} />}{rows.map((s) => (
               <tr key={s.id}><td className="stack-title whitespace-nowrap">{formatDateTime(s.created_at)}</td><td data-label="Transaction" className="whitespace-nowrap">{s.txn_no}</td><td data-label="Cashier">{s.cashier?.full_name}</td>
                 <td data-label="Payment"><span><span className={s.payment_method === 'utang' ? 'font-semibold text-error' : 'font-semibold'}>{PAYMENTS[s.payment_method] ?? 'Cash'}</span>
                   {(s.payment_method ?? 'cash') === 'cash' && <span className="block text-sm text-base-content/70 tabular-nums">{pesos(s.cash_received_centavos)} given, {pesos(s.change_centavos)} change</span>}</span></td>
@@ -217,7 +221,6 @@ export default function Sales() {
                 <td className="stack-actions text-right"><button className="btn btn-sm btn-outline btn-primary" onClick={() => setViewing(s.id)}>View receipt</button></td></tr>))}</tbody>
           </table>
         </div>
-        {list.loading && !list.data && <Loading variant="table" />}
         {list.data && rows.length === 0 && <Empty>No sales for these dates.</Empty>}
         <div className="border-t border-base-300 px-4 py-3"><Pagination page={page} pageSize={pageSize} total={list.data?.total ?? 0} onPage={setPage} /></div>
       </section>
@@ -230,7 +233,7 @@ export default function Sales() {
             <button className="btn btn-outline btn-primary" onClick={downloadReport} disabled={!reportRequested || report.loading || Boolean(report.error) || (!reportRows.length && !inventory)}>Download CSV</button>
           </div>
         </div>
-        {report.loading && reportRequested ? <Loading variant="table" /> : report.error ? null : !reportRequested ? <Empty>Generate a report to see totals for these dates.</Empty> : reportRows.length === 0 && !inventory ? <Empty>No sales for these dates.</Empty> : (
+        {report.loading && reportRequested ? <ReportTotalsSkeleton labels={isOwner ? ['Total sales', 'Estimated profit', 'Expenses', 'Net profit', 'Average sale'] : ['Total sales', 'Average sale']} /> : report.error ? null : !reportRequested ? <Empty>Generate a report to see totals for these dates.</Empty> : reportRows.length === 0 && !inventory ? <Empty>No sales for these dates.</Empty> : (
           <>
           <dl className="report-totals">
             <div><dt>Total sales</dt><dd>{pesos(reportTotals.total_centavos)}</dd></div>

@@ -1,96 +1,63 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight, ArrowUpRight, Banknote, Boxes, ChartNoAxesCombined, Check,
-  ClipboardList, CreditCard, FileDown, Fish, Milk, PackageCheck, Plus, ScanBarcode, ShoppingCart,
-  Smartphone, Store, TrendingUp, Users, WalletCards,
-} from 'lucide-react';
+import { Check, FileDown } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { Loading } from '../components/Ui.jsx';
+import { categoryColor } from '../lib/categoryColor.js';
+import { sway } from '../lib/sway.js';
 import { generateUserGuidePdf } from '../utils/generateUserGuidePdf.js';
 
 const products = [
-  { id: 'alaska', name: 'Alaska Evap', price: 40, category: 'Gatas' },
-  { id: 'birch-tree', name: 'Birch Tree', price: 13, category: 'Inumin' },
-  { id: 'tuna', name: 'Century Tuna', price: 46, category: 'De-lata' },
+  { id: 'alaska', name: 'Alaska Evap', price: 40, category: 'Dairy' },
+  { id: 'tuna', name: 'Century Tuna', price: 46, category: 'Canned Goods' },
+  { id: 'birch-tree', name: 'Birch Tree', price: 13, category: 'Beverages' },
 ];
+const quickCash = [50, 100, 500];
 
 const features = [
   {
-    title: 'Mabilis na Benta',
-    subtitle: 'Touch-first POS',
-    description: 'Find items fast, add one-time custom prices, and see the exact Sukli before you finish a cash sale.',
-    icon: ShoppingCart,
-    tone: 'mint',
+    title: 'Mabilis na benta',
+    text: 'Tap a product or scan its barcode. The total and the exact sukli are on screen before you finish the sale.',
+    image: 'app-sell',
+    alt: 'The selling screen: products with price tags on the left, the current order, total and sukli on the right.',
   },
   {
-    title: 'Utang / Lista',
-    subtitle: 'Customer credit, clearly tracked',
-    description: 'Keep customer balances together and record partial or full Hulog payments against their sales.',
-    icon: WalletCards,
-    tone: 'amber',
+    title: 'Malinaw na listahan ng utang',
+    text: 'See how much each suki owes and what they bought. Record a hulog, partial or full, and the balance updates.',
+    image: 'app-utang',
+    phoneOnly: true,
+    alt: 'The utang screen on a phone: a customer’s balance, unpaid sales and a button to record a payment.',
   },
   {
-    title: 'Tubo tracker',
-    subtitle: 'Know more than the sales total',
-    description: 'See estimated gross profit in reports when product cost details are available.',
-    icon: ChartNoAxesCombined,
-    tone: 'blue',
+    title: 'Alam mo ang tubo at ang paubos na',
+    text: 'Open the dashboard to see today’s sales, estimated profit, and the products you need to restock. Profit is estimated from the product costs you record.',
+    image: 'app-dashboard',
+    alt: 'The dashboard: sales today, estimated profit, payment totals and products that need restocking.',
   },
-  {
-    title: 'Tingi at bundle sales',
-    subtitle: 'Flexible product setup',
-    description: 'Set products to sell individually or as a bundle, with pack size and bundle pricing.',
-    icon: Boxes,
-    tone: 'violet',
-  },
-  {
-    title: 'GCash / e-wallet',
-    subtitle: 'Payment totals in view',
-    description: 'Record e-wallet payments at checkout and review them separately from cash and Utang.',
-    icon: CreditCard,
-    tone: 'mint',
-  },
-  {
-    title: 'Stock at a glance',
-    subtitle: 'Restock with confidence',
-    description: 'Maintain stock counts and low-stock thresholds, then quickly spot products that need attention.',
-    icon: PackageCheck,
-    tone: 'amber',
-  },
+];
+
+const more = [
+  ['Tingi at bundle', 'Sell a product by the piece or as a pack with its own price.'],
+  ['GCash at Maya', 'Record e-wallet payments and see them apart from cash and utang.'],
+  ['Account para sa tindera', 'Give each cashier their own sign-in, so you know who made each sale.'],
+  ['Sales reports', 'Review a day, a week or a month, then download or print it.'],
 ];
 
 const steps = [
-  {
-    number: '01',
-    title: 'I-lista ang Paninda',
-    description: 'Add products, set selling prices, and record available stock. Add cost details to make profit estimates more useful.',
-    icon: ClipboardList,
-  },
-  {
-    number: '02',
-    title: 'Benta sa Counter',
-    description: 'Tap a product, scan a barcode, or use a custom price. Choose Cash, GCash / Maya, or charge the sale to Utang.',
-    icon: ScanBarcode,
-  },
-  {
-    number: '03',
-    title: 'Tingnan ang Tubo',
-    description: 'Review sales, estimated profit, payment totals, customer balances, and low-stock items from your store pages.',
-    icon: TrendingUp,
-  },
+  ['I-lista ang paninda', 'Add your products with their price and stock. Add the cost too, so the app can estimate your profit.'],
+  ['Magbenta sa counter', 'Tap or scan each item, then choose cash, GCash / Maya, or charge it to utang.'],
+  ['Tingnan ang tubo', 'At the end of the day, check your sales, your estimated profit and what to restock.'],
 ];
 
-const everydayWins = [
-  { icon: Store, title: 'Made for a tindahan', text: 'Everyday products, tingi, bundles, Sukli, and customer tabs belong in the same workflow.' },
-  { icon: Smartphone, title: 'Fits your setup', text: 'Use a phone, tablet, or laptop browser with a layout made to adapt to your screen.' },
-  { icon: Banknote, title: 'Numbers with context', text: 'Review sales and payment types together; estimated profit depends on recorded product costs.' },
+const guideTopics = [
+  'Paano magbenta sa counter',
+  'Pag-track ng lista, utang at hulog',
+  'Paano mag-restock at mag-monitor ng stock',
+  'Quick tips para sa araw-araw na gamit',
 ];
 
-function formatPeso(value) {
-  return `₱${value.toFixed(2)}`;
-}
+const formatPeso = (value) => `₱${value.toFixed(2)}`;
 
+// The app uses the address after # for its pages, so section links scroll without changing it.
 function scrollToSection(event, id) {
   event.preventDefault();
   const section = document.getElementById(id);
@@ -99,60 +66,89 @@ function scrollToSection(event, id) {
   section.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
 }
 
-function FeatureIcon({ icon: Icon, tone }) {
-  return <span className={`tf-feature-icon tf-tone-${tone}`}><Icon size={22} strokeWidth={1.8} aria-hidden="true" /></span>;
+const SectionLink = ({ to, children, ...props }) => <a href={`#${to}`} onClick={(event) => scrollToSection(event, to)} {...props}>{children}</a>;
+
+function DemoCheckout() {
+  const [cart, setCart] = useState({});
+  const [cashReceived, setCashReceived] = useState('');
+  const [saleComplete, setSaleComplete] = useState(false);
+
+  useEffect(() => {
+    if (!saleComplete) return undefined;
+    const timeout = window.setTimeout(() => setSaleComplete(false), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [saleComplete]);
+
+  const lines = products.filter((product) => cart[product.id]);
+  const total = lines.reduce((sum, product) => sum + product.price * cart[product.id], 0);
+  const received = Number.parseFloat(cashReceived) || 0;
+  const canComplete = total > 0 && received >= total;
+
+  const add = (product, tile) => {
+    setSaleComplete(false);
+    setCart((current) => ({ ...current, [product.id]: (current[product.id] ?? 0) + 1 }));
+    sway(tile);
+  };
+  const complete = () => {
+    setCart({});
+    setCashReceived('');
+    setSaleComplete(true);
+  };
+
+  return (
+    <div className="lp-demo" role="group" aria-label="Try a sample checkout">
+      <div className="lp-hang">
+        {products.map((product) => (
+          <div className="pos-tile" key={product.id} style={{ '--pack': categoryColor(product.category) }}>
+            <button type="button" className="pos-product-card" aria-label={`Add ${product.name}, ${formatPeso(product.price)}`} onClick={(event) => add(product, event.currentTarget.parentElement)}>
+              <span className="pos-product-details">
+                <span className="pos-product-name">{product.name}</span>
+                <span className="pos-product-footer"><span className="price-tag">{formatPeso(product.price)}</span></span>
+              </span>
+              <span className="pos-product-band">{product.category}</span>
+            </button>
+            {cart[product.id] > 0 && <span className="pos-tile-count" aria-hidden="true">{cart[product.id]}</span>}
+          </div>
+        ))}
+      </div>
+
+      <div className="lp-order">
+        <div className="lp-order-lines">
+          {lines.map((product) => (
+            <div key={product.id}><span>{cart[product.id]} × {product.name}</span><span>{formatPeso(product.price * cart[product.id])}</span></div>
+          ))}
+          {!lines.length && (saleComplete
+            ? <p className="lp-order-done" role="status"><Check className="size-5" aria-hidden="true" />Demo sale complete. Salamat!</p>
+            : <p>Subukan: tap a product above to start a sale.</p>)}
+        </div>
+        <div className="lp-order-total"><span>Total</span><strong>{formatPeso(total)}</strong></div>
+        <label htmlFor="lp-cash">Cash received</label>
+        <div className="lp-cash">
+          <input id="lp-cash" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} />
+          {quickCash.map((amount) => <button key={amount} type="button" onClick={() => setCashReceived(String(amount))}>₱{amount}</button>)}
+        </div>
+        <div className="lp-order-change" aria-live="polite"><span>Sukli</span><strong>{formatPeso(Math.max(0, received - total))}</strong></div>
+        <button className="lp-btn lp-btn-leaf" type="button" disabled={!canComplete} onClick={complete}>Complete sale</button>
+      </div>
+      <p className="lp-demo-note">Sample only. No real sale is saved.</p>
+    </div>
+  );
+}
+
+function Screenshot({ image, alt, phoneOnly }) {
+  if (phoneOnly) return <img className="lp-shot lp-shot-phone" src={`/${image}.webp`} alt={alt} width="585" height="1140" loading="lazy" />;
+  return (
+    <picture>
+      <source media="(max-width: 700px)" srcSet={`/${image}-phone.webp`} width="585" height="1140" />
+      <img className="lp-shot" src={`/${image}.webp`} alt={alt} width="1280" height="800" loading="lazy" />
+    </picture>
+  );
 }
 
 export default function Landing() {
   const { status, message, retry } = useAuth();
   const [isGeneratingGuide, setIsGeneratingGuide] = useState(false);
   const [guideError, setGuideError] = useState('');
-  const [cart, setCart] = useState({});
-  const [cashReceived, setCashReceived] = useState('');
-  const [saleComplete, setSaleComplete] = useState(false);
-  const [timelineProgress, setTimelineProgress] = useState(0);
-
-  useEffect(() => {
-    if (status === 'loading' || status === 'error') return undefined;
-
-    const revealItems = document.querySelectorAll('.tf-reveal');
-    const timelineItems = document.querySelectorAll('[data-timeline-step]');
-    if (typeof IntersectionObserver !== 'function') {
-      revealItems.forEach((item) => item.classList.add('is-visible'));
-      setTimelineProgress(100);
-      return undefined;
-    }
-
-    const revealObserver = new IntersectionObserver((entries, observer) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.12, rootMargin: '0px 0px -5% 0px' });
-    revealItems.forEach((item) => revealObserver.observe(item));
-
-    const timelineObserver = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        const step = Number(entry.target.getAttribute('data-timeline-step'));
-        setTimelineProgress((progress) => Math.max(progress, (step / steps.length) * 100));
-      });
-    }, { threshold: 0.45 });
-    timelineItems.forEach((item) => timelineObserver.observe(item));
-
-    return () => {
-      revealObserver.disconnect();
-      timelineObserver.disconnect();
-    };
-  }, [status]);
-
-  useEffect(() => {
-    if (!saleComplete) return undefined;
-    const timeout = window.setTimeout(() => setSaleComplete(false), 2600);
-    return () => window.clearTimeout(timeout);
-  }, [saleComplete]);
 
   const downloadUserGuide = async () => {
     setGuideError('');
@@ -167,27 +163,10 @@ export default function Landing() {
     }
   };
 
-  const addToDemoCart = (productId) => {
-    setSaleComplete(false);
-    setCart((current) => ({ ...current, [productId]: (current[productId] ?? 0) + 1 }));
-  };
-  const itemCount = Object.values(cart).reduce((sum, quantity) => sum + quantity, 0);
-  const total = products.reduce((sum, product) => sum + product.price * (cart[product.id] ?? 0), 0);
-  const received = Number.parseFloat(cashReceived) || 0;
-  const change = Math.max(0, received - total);
-  const canCompleteSale = itemCount > 0 && received >= total;
-
-  const completeDemoSale = () => {
-    if (!canCompleteSale) return;
-    setCart({});
-    setCashReceived('');
-    setSaleComplete(true);
-  };
-
-  if (status === 'loading') return <div className="mx-auto w-full px-4 py-5"><Loading text="Loading…" variant="detail" /></div>;
+  if (status === 'loading') return null;
   if (status === 'error') {
     return (
-      <main className="tf-page grid min-h-screen place-items-center px-5">
+      <main className="grid min-h-screen place-items-center px-5">
         <div className="alert alert-error max-w-lg" role="alert">
           <div><strong>Unable to connect to your store.</strong><p>{message}</p></div>
           <button className="btn btn-primary btn-sm" onClick={retry}>Try again</button>
@@ -196,238 +175,96 @@ export default function Landing() {
     );
   }
 
+  const guideLabel = isGeneratingGuide ? 'Inihahanda ang PDF…' : 'I-download ang gabay (PDF)';
+
   return (
-    <main className="tf-page" id="home">
-      <header className="tf-nav">
-        <div className="tf-nav-inner">
-          <a className="tf-brand" href="#home" aria-label="TindaFlow home" onClick={(event) => scrollToSection(event, 'home')}>
-            <img src="/logo.webp" alt="" />
-            <span>TindaFlow</span>
-          </a>
-          <nav className="tf-nav-links" aria-label="Main navigation">
-            <a href="#features" onClick={(event) => scrollToSection(event, 'features')}>Features</a>
-            <a href="#how-it-works" onClick={(event) => scrollToSection(event, 'how-it-works')}>How It Works</a>
-            <a href="#why-tindaflow" onClick={(event) => scrollToSection(event, 'why-tindaflow')}>Why TindaFlow</a>
-            <a href="#store-workflow" onClick={(event) => scrollToSection(event, 'store-workflow')}>Store workflow</a>
+    <div className="lp" id="home">
+      <header className="lp-nav">
+        <div className="lp-wrap">
+          <SectionLink to="home" className="lp-brand" aria-label="TindaFlow home"><img src="/logo.webp" alt="" />TindaFlow</SectionLink>
+          <nav aria-label="Main navigation">
+            <SectionLink to="features">Features</SectionLink>
+            <SectionLink to="how-it-works">How it works</SectionLink>
+            <button type="button" onClick={downloadUserGuide} disabled={isGeneratingGuide}>{isGeneratingGuide ? 'Preparing…' : 'Gabay sa Tindahan (PDF)'}</button>
           </nav>
-          <div className="tf-nav-actions">
-            <button className="tf-nav-guide" type="button" onClick={downloadUserGuide} disabled={isGeneratingGuide}>
-              <FileDown size={16} aria-hidden="true" /> {isGeneratingGuide ? 'Preparing…' : 'Gabay sa Tindahan (PDF)'}
-            </button>
-            <Link className="tf-nav-cta" to="/login">Magsimula na <ArrowUpRight size={16} aria-hidden="true" /></Link>
-          </div>
+          <Link className="lp-btn lp-btn-leaf" to="/login">Mag-sign in</Link>
         </div>
       </header>
 
-      <section className="tf-hero tf-container">
-        <div className="tf-hero-copy">
-          <div className="tf-hero-badge"><Store size={15} aria-hidden="true" /> Ang modernong POS para sa iyong sari-sari store</div>
-          <h1>Palaguin ang Benta.<br /><span>Pasimplehin ang Tindahan.</span></h1>
-          <p className="tf-hero-lede">The smart, fast, and easy POS &amp; inventory app made for Filipino tindahans. Manage sales, track utang, count stock, and see your daily tubo in real time.</p>
-          <div className="tf-hero-actions">
-            <Link className="tf-button tf-button-primary tf-button-pulse" to="/login">Buksan ang Benta (POS) <ArrowRight size={18} aria-hidden="true" /></Link>
-            <button className="tf-button tf-button-outline" type="button" onClick={downloadUserGuide} disabled={isGeneratingGuide}>
-              <FileDown className={isGeneratingGuide ? 'tf-download-spin' : ''} size={18} aria-hidden="true" />
-              {isGeneratingGuide ? 'Inihahanda ang PDF…' : 'I-download ang Gabay (PDF)'}
-            </button>
-          </div>
-          {guideError && <p className="tf-guide-error" role="alert">{guideError}</p>}
-          <div className="tf-trust-list" aria-label="TindaFlow benefits">
-            <span><Check size={15} aria-hidden="true" /> Benta, stock at Utang in one place</span>
-            <span><Check size={15} aria-hidden="true" /> Cash at e-wallet tracking</span>
-            <span><Check size={15} aria-hidden="true" /> Mobile &amp; laptop friendly</span>
-          </div>
-        </div>
-
-        <div className="tf-hero-art" aria-label="TindaFlow dashboard preview">
-          <div className="tf-art-glow" />
-          <div className="tf-dashboard-card tf-float">
-            <div className="tf-dashboard-top">
-              <div className="tf-mini-brand"><img src="/logo.webp" alt="" /><span>TindaFlow <small>STORE OVERVIEW</small></span></div>
-              <span className="tf-preview-dot">PREVIEW</span>
-            </div>
-            <div className="tf-dashboard-heading"><span>Interface preview</span><strong>Today's overview</strong></div>
-            <div className="tf-dashboard-sales">
-              <span className="tf-sales-icon"><Banknote size={19} aria-hidden="true" /></span>
-              <span><small>Benta at sukli</small><strong>Checkout workspace</strong></span>
-              <span className="tf-growth"><TrendingUp size={14} aria-hidden="true" /> Quick flow</span>
-            </div>
-            <div className="tf-dashboard-stats">
-              <div><span className="tf-stat-icon tf-stat-green"><ChartNoAxesCombined size={16} aria-hidden="true" /></span><small>Sales summary</small><strong>Actual store data</strong></div>
-              <div><span className="tf-stat-icon tf-stat-gold"><WalletCards size={16} aria-hidden="true" /></span><small>Utang</small><strong>Customer balances</strong></div>
-            </div>
-              <div className="tf-preview-modules" aria-label="Store tools">
-                <span><ShoppingCart size={15} aria-hidden="true" />Checkout</span>
-                <span><Boxes size={15} aria-hidden="true" />Inventory</span>
-                <span><ClipboardList size={15} aria-hidden="true" />Sales history</span>
+      <main>
+        <section className="lp-hero">
+          <div className="lp-wrap">
+            <div className="lp-hero-copy">
+              <h1><span>Palaguin ang benta.</span> <span>Pasimplehin ang tindahan.</span></h1>
+              <p>TindaFlow is a POS and inventory app for sari-sari stores. Ring up sales, keep your utang list, count stock and see your daily tubo, on a phone or a laptop.</p>
+              <div className="lp-actions">
+                <Link className="lp-btn lp-btn-karton" to="/login">Buksan ang Benta (POS)</Link>
+                <button className="lp-btn lp-btn-clear" type="button" onClick={downloadUserGuide} disabled={isGeneratingGuide}><FileDown className="size-5" aria-hidden="true" />{guideLabel}</button>
               </div>
+            </div>
+            <DemoCheckout />
           </div>
-          <div className="tf-float-note tf-cart-note"><span className="tf-note-icon"><Plus size={15} aria-hidden="true" /></span><span><strong>Product added</strong><small>Cart updated</small></span></div>
-          <div className="tf-float-note tf-utang-note"><span className="tf-note-icon tf-note-amber"><Users size={15} aria-hidden="true" /></span><span><strong>Customer credit</strong><small>Balance in view</small></span></div>
-        </div>
-      </section>
+        </section>
 
-      <section className="tf-feature-section tf-section" id="features">
-        <div className="tf-container">
-          <div className="tf-section-heading tf-reveal">
-            <div><span className="tf-kicker">SMALL STORE. SMARTER FLOW.</span><h2>Everyday tindahan work,<br /><span>all in one flow.</span></h2></div>
-            <p>From the first tap to end-of-day checks, keep the tools for your counter and stockroom close at hand.</p>
-          </div>
-          <div className="tf-feature-grid">
-            {features.map((feature, index) => (
-              <article className="tf-feature-card tf-reveal" key={feature.title} style={{ '--reveal-delay': `${index * 65}ms` }}>
-                <div className="tf-feature-card-top"><FeatureIcon icon={feature.icon} tone={feature.tone} /><span>0{index + 1}</span></div>
-                <p className="tf-feature-subtitle">{feature.subtitle}</p>
-                <h3>{feature.title}</h3>
-                <p className="tf-feature-description">{feature.description}</p>
-                <ArrowRight className="tf-feature-arrow" size={18} aria-hidden="true" />
+        <section className="lp-section" id="features">
+          <div className="lp-wrap">
+            <h2>Para sa araw-araw na takbo ng tindahan</h2>
+            {features.map((feature) => (
+              <article className={`lp-feature ${feature.phoneOnly ? 'is-phone' : ''}`} key={feature.title}>
+                <div><h3>{feature.title}</h3><p>{feature.text}</p></div>
+                <Screenshot {...feature} />
               </article>
             ))}
+            <dl className="lp-more">
+              {more.map(([title, text]) => <div key={title}><dt>{title}</dt><dd>{text}</dd></div>)}
+            </dl>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="tf-how-section tf-section" id="how-it-works">
-        <div className="tf-container">
-          <div className="tf-section-heading tf-reveal">
-            <div><span className="tf-kicker">SIMPLE FROM DAY ONE</span><h2>Three steps to a<br /><span>smoother tindahan.</span></h2></div>
-            <p>Set up your products once, serve customers quickly, and check how your store is doing.</p>
-          </div>
-          <div className="tf-timeline">
-            <div className="tf-timeline-rail" aria-hidden="true"><span style={{ height: `${timelineProgress}%` }} /></div>
-            {steps.map((step, index) => {
-              const Icon = step.icon;
-              return (
-                <article className="tf-step tf-reveal" data-timeline-step={index + 1} key={step.number} style={{ '--reveal-delay': `${index * 100}ms` }}>
-                  <span className="tf-step-number">{step.number}</span>
-                  <span className="tf-step-icon"><Icon size={22} aria-hidden="true" /></span>
-                  <div><h3>{step.title}</h3><p>{step.description}</p></div>
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section className="tf-demo-section tf-section" id="demo">
-        <div className="tf-container tf-demo-layout">
-          <div className="tf-demo-copy tf-reveal">
-            <span className="tf-kicker">TRY A QUICK CHECKOUT</span>
-            <h2>Tap a product.<br /><span>See the Sukli.</span></h2>
-            <p>Try this sample checkout. Add an item, enter the cash received, and watch the change update. This demo does not submit a real sale.</p>
-            <div className="tf-demo-caption"><Check size={16} aria-hidden="true" /> A preview of the counter flow</div>
-          </div>
-          <div className="tf-demo-card tf-reveal">
-            <div className="tf-demo-top"><span><span className="tf-live-dot" /> LIVE POS DEMO</span><span>Sample products</span></div>
-            <div className="tf-demo-products">
-              {products.map((product) => (
-                <button className="tf-demo-product" type="button" key={product.id} onClick={() => addToDemoCart(product.id)} aria-label={`Add ${product.name}, ${formatPeso(product.price)}`}>
-                  <span className="tf-demo-product-icon">{product.id === 'alaska' ? <Milk size={19} aria-hidden="true" /> : product.id === 'birch-tree' ? <Milk size={19} aria-hidden="true" /> : <Fish size={19} aria-hidden="true" />}</span>
-                  <span><strong>{product.name}</strong><small>{product.category}</small></span>
-                  <b>{formatPeso(product.price)}</b>
-                  <span className="tf-demo-add"><Plus size={15} aria-hidden="true" /></span>
-                </button>
+        <section className="lp-section lp-steps" id="how-it-works">
+          <div className="lp-wrap">
+            <h2>Tatlong hakbang para makapagsimula</h2>
+            <ol>
+              {steps.map(([title, text], index) => (
+                <li key={title}><span className="price-tag" aria-hidden="true">{index + 1}</span><h3>{title}</h3><p>{text}</p></li>
               ))}
-            </div>
-            <div className="tf-demo-cart">
-              <div className="tf-demo-cart-heading"><strong>Your cart</strong><span>{itemCount} {itemCount === 1 ? 'item' : 'items'}</span></div>
-              {itemCount ? products.filter((product) => cart[product.id]).map((product) => (
-                <div className="tf-demo-line" key={product.id}><span>{product.name} <small>× {cart[product.id]}</small></span><b>{formatPeso(product.price * cart[product.id])}</b></div>
-              )) : <p className="tf-demo-empty">Choose a product to get started.</p>}
-              <div className="tf-demo-total"><span>Total</span><strong>{formatPeso(total)}</strong></div>
-              <label className="tf-cash-label" htmlFor="tf-cash-received">Cash received</label>
-              <div className="tf-cash-field"><span>₱</span><input id="tf-cash-received" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} /></div>
-              <div className="tf-demo-change" aria-live="polite"><span>Sukli</span><strong>{formatPeso(change)}</strong></div>
-              <button className="tf-demo-complete" type="button" disabled={!canCompleteSale} onClick={completeDemoSale}>Complete Sale <ArrowRight size={16} aria-hidden="true" /></button>
-              {saleComplete && <div className="tf-demo-success" role="status">
-                <Check size={17} aria-hidden="true" /> Demo sale complete. Salamat!
-              </div>}
+            </ol>
+          </div>
+        </section>
+
+        <section className="lp-section" id="guide">
+          <div className="lp-wrap lp-guide">
+            <div className="lp-booklet" aria-hidden="true"><img src="/logo.webp" alt="" /><strong>Gabay sa paggamit</strong><span>TindaFlow</span></div>
+            <div>
+              <h2>May gabay para sa may-ari at tindera</h2>
+              <p>A short PDF manual you can print or keep on your phone.</p>
+              <ul>{guideTopics.map((topic) => <li key={topic}><Check className="size-5" aria-hidden="true" />{topic}</li>)}</ul>
+              <button className="lp-btn lp-btn-leaf" type="button" onClick={downloadUserGuide} disabled={isGeneratingGuide}><FileDown className="size-5" aria-hidden="true" />{guideLabel}</button>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="tf-why-section tf-section" id="why-tindaflow">
-        <div className="tf-container">
-          <div className="tf-why-heading tf-reveal"><span className="tf-kicker">MADE FOR THE DAILY ROUTINE</span><h2>Less switching.<br /><span>More sari-sari flow.</span></h2></div>
-          <div className="tf-why-grid">
-            {everydayWins.map((item, index) => {
-              const Icon = item.icon;
-              return <article className="tf-why-card tf-reveal" key={item.title} style={{ '--reveal-delay': `${index * 80}ms` }}>
-                <span><Icon size={21} aria-hidden="true" /></span><h3>{item.title}</h3><p>{item.text}</p>
-              </article>;
-            })}
+        <section className="lp-final">
+          <div className="lp-wrap">
+            <h2>Handa na ang TindaFlow para sa iyong tindahan</h2>
+            <Link className="lp-btn lp-btn-karton" to="/login">Magsimula na</Link>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
-      <section className="tf-reviews-section tf-section" id="store-workflow">
-        <div className="tf-container tf-reviews-layout">
-          <div className="tf-reviews-copy tf-reveal">
-            <span className="tf-kicker">WHAT MATTERS AT THE COUNTER</span>
-            <h2>Built around the<br /><span>work at your counter.</span></h2>
-            <p>From product search and barcode scans to customer balances and stock checks, TindaFlow brings everyday store tasks into one straightforward workspace.</p>
-          </div>
-          <div className="tf-review-points">
-            <article className="tf-review-point tf-reveal"><span>01</span><div><h3>Serve without the scramble</h3><p>Search, favorites, barcode scanning, and quick custom items help keep checkout moving.</p></div><ShoppingCart size={21} aria-hidden="true" /></article>
-            <article className="tf-review-point tf-reveal"><span>02</span><div><h3>Keep the listahan clear</h3><p>See customer balances and record Hulog payments in the Utang area.</p></div><Users size={21} aria-hidden="true" /></article>
-            <article className="tf-review-point tf-reveal"><span>03</span><div><h3>Know what needs attention</h3><p>Check stock levels, sales history, and payment summaries without juggling separate notes.</p></div><ClipboardList size={21} aria-hidden="true" /></article>
-          </div>
+      <footer className="lp-footer">
+        <div className="lp-wrap">
+          <p>© {new Date().getFullYear()} TindaFlow. Gawa para sa mga suki at tindera.</p>
+          <nav aria-label="Footer">
+            <SectionLink to="features">Features</SectionLink>
+            <SectionLink to="how-it-works">How it works</SectionLink>
+            <SectionLink to="guide">Gabay</SectionLink>
+            <Link to="/login">Mag-sign in</Link>
+          </nav>
         </div>
-      </section>
-
-      <section className="tf-guide-section tf-section" id="guide">
-        <div className="tf-container tf-guide-layout">
-          <div className="tf-guide-cover-wrap tf-reveal" aria-hidden="true">
-            <div className="tf-guide-cover">
-              <span className="tf-guide-cover-top">TINDAFLOW · QUICK START</span>
-              <img src="/logo.webp" alt="" />
-              <strong>Gabay sa<br />Paggamit</strong>
-              <span className="tf-guide-cover-bottom">POS &amp; INVENTORY</span>
-            </div>
-            <div className="tf-guide-cover-shadow" />
-          </div>
-          <div className="tf-guide-copy tf-reveal">
-            <span className="tf-kicker">A HANDY GUIDE FOR YOUR STORE</span>
-            <h2>Gabay sa Paggamit<br /><span>ng TindaFlow.</span></h2>
-            <p>Keep a clear, practical quick-start manual close by for owners and cashiers. Download it once and refer to it whenever you need a refresher.</p>
-            <ul>
-              <li><Check size={17} aria-hidden="true" /> Paano mag-benta sa counter</li>
-              <li><Check size={17} aria-hidden="true" /> Pag-track ng Lista / Utang at Hulog</li>
-              <li><Check size={17} aria-hidden="true" /> Paano mag-restock at mag-monitor ng stock</li>
-              <li><Check size={17} aria-hidden="true" /> Quick tips para sa araw-araw na gamit</li>
-            </ul>
-            <button className="tf-button tf-button-primary tf-guide-download" type="button" onClick={downloadUserGuide} disabled={isGeneratingGuide}>
-              <FileDown size={19} aria-hidden="true" /> {isGeneratingGuide ? 'Inihahanda ang PDF…' : 'I-download ang Gabay (PDF)'} <ArrowRight size={18} aria-hidden="true" />
-            </button>
-            <small className="tf-guide-note">PDF · Handa sa loob ng ilang segundo · Libre</small>
-          </div>
-        </div>
-      </section>
-
-      <section className="tf-final-cta">
-        <div className="tf-final-glow" aria-hidden="true" />
-        <div className="tf-final-content tf-reveal">
-          <span className="tf-final-mark"><Store size={18} aria-hidden="true" /> SIMPLENG SIMULA, MAS MAAYOS NA ARAW</span>
-          <h2>Ready na ang TindaFlow<br />para sa iyong tindahan?</h2>
-          <p>Bring your sales, stock, and suki list into one smoother flow.</p>
-          <Link className="tf-button tf-button-light" to="/login">Magsimula na <ArrowRight size={18} aria-hidden="true" /></Link>
-        </div>
-      </section>
-
-      <footer className="tf-footer">
-        <div className="tf-container tf-footer-main">
-          <div className="tf-footer-brand">
-            <a className="tf-brand" href="#home"><img src="/logo.webp" alt="" /><span>TindaFlow</span></a>
-            <p>Gawa para sa mga Suki at Tindera.</p>
-          </div>
-          <div className="tf-footer-links">
-            <div><strong>Explore</strong><a href="#features" onClick={(event) => scrollToSection(event, 'features')}>Features</a><a href="#how-it-works" onClick={(event) => scrollToSection(event, 'how-it-works')}>How it works</a><a href="#why-tindaflow" onClick={(event) => scrollToSection(event, 'why-tindaflow')}>Why TindaFlow</a><a href="#store-workflow" onClick={(event) => scrollToSection(event, 'store-workflow')}>Store workflow</a></div>
-              <div><strong>Get started</strong><a href="#guide" onClick={(event) => scrollToSection(event, 'guide')}>User guide</a><Link to="/login">Sign in</Link><a href="#home" onClick={(event) => scrollToSection(event, 'home')}>Back to top <ArrowUpRight size={13} aria-hidden="true" /></a></div>
-          </div>
-        </div>
-        <div className="tf-container tf-footer-bottom"><span>© {new Date().getFullYear()} TindaFlow</span><span>One smoother day at a time.</span></div>
       </footer>
-    </main>
+
+      {guideError && <p className="lp-error" role="alert">{guideError}</p>}
+    </div>
   );
 }

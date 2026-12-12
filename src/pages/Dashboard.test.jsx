@@ -36,8 +36,8 @@ describe('Dashboard charts', () => {
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
 
     expect(await screen.findByText('Daily sales summary')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /daily total sales for the last seven days/i })).toBeInTheDocument();
-    expect(screen.getByText('Profit: ₱5.00 in sales is not included because those items have no recorded cost.')).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: /daily total sales for the last seven days/i })).toBeInTheDocument();
+    expect(await screen.findByText('Profit: ₱5.00 in sales is not included because those items have no recorded cost.')).toBeInTheDocument();
     expect(screen.getByText('In stock')).toBeInTheDocument();
     expect(screen.getByText('Out of stock')).toBeInTheDocument();
     expect(screen.getByText('Best-selling products')).toBeInTheDocument();
@@ -72,6 +72,6 @@ describe('Dashboard charts', () => {
 
     await screen.findByText('Daily sales summary');
     expect(screen.queryByText(/is not included/)).not.toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: /start selling/i })).toHaveLength(2);
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /start selling/i })).toHaveLength(2));
   });
 });

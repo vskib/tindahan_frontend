@@ -7,13 +7,15 @@ import { useDebounced, useFetch } from '../lib/hooks.js';
 import { addCustomItem, addProduct, setQty, removeLine, cartTotal, cartCount, toCheckoutItems } from '../lib/cart.js';
 import { pesos, parsePesos, centavosToInput } from '../lib/money.js';
 import { categoryColor } from '../lib/categoryColor.js';
+import { sway } from '../lib/sway.js';
 import { productImageUrl } from '../lib/productImages.js';
 import { fetchAllProducts } from '../lib/products.js';
 import Receipt from '../components/Receipt.jsx';
 import Modal from '../components/Modal.jsx';
 import BarcodeScanner, { useHidBarcodeScanner } from '../components/BarcodeScanner.jsx';
 import ScannerStatus from '../components/ScannerStatus.jsx';
-import { ErrorAlert, Loading, Empty, Spin } from '../components/Ui.jsx';
+import { ErrorAlert, Empty, Spin } from '../components/Ui.jsx';
+import { CategoryPillsSkeleton, ProductTilesSkeleton } from '../components/Skeletons.jsx';
 const CATALOG_STEP = 60;   // product cards drawn at a time, so large catalogs stay fast on phones
 const QUICK_CASH = [2000, 5000, 10000, 50000, 100000];   // centavos: ₱20 ₱50 ₱100 ₱500 ₱1,000
 const CHECKOUT_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -44,12 +46,6 @@ function readPendingAttempt(storageKey) {
   } catch { /* Storage can be unavailable or contain malformed data. */ }
   return null;
 }
-
-/** A tapped product swings from its hook, so the cashier sees which one was added. */
-const sway = (tile) => {
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-  tile.animate?.([{ rotate: '0deg' }, { rotate: '-2.5deg' }, { rotate: '1.5deg' }, { rotate: '0deg' }], { duration: 320, easing: 'ease-out' });
-};
 
 export default function POS() {
   const { profile } = useAuth();
@@ -387,13 +383,14 @@ export default function POS() {
             <button type="button" key={value} className="pos-category-pill" aria-pressed={catalogFilter === value && !category} disabled={locked}
               onClick={() => { setCatalogFilter(value); setCategory(''); setSearch(''); }}>{label}</button>
           ))}
+          {categories.loading && categoryOptions.length === 0 && <CategoryPillsSkeleton />}
           {categoryOptions.map((item) => (
             <button type="button" key={item} className="pos-category-pill" style={{ '--pack': categoryColor(item) }} aria-pressed={category === item} disabled={locked}
               onClick={() => { setCatalogFilter('all'); setCategory(item); }}><span className="pos-category-dot" aria-hidden="true" />{item}</button>
           ))}
         </div>
         <ErrorAlert error={products.error} onRetry={products.reload} />
-        {products.loading && !products.data && <Loading variant="grid" />}
+        {products.loading && !products.data && <ProductTilesSkeleton />}
         {products.data && filteredList.length === 0 && <Empty>{catalogFilter === 'favorites' ? 'No favorites yet. Select a product star to add it here.' : catalogFilter === 'fast' ? 'Best-selling products will appear here after you make sales.' : 'No products found.'}</Empty>}
         <div className="pos-tiles">
           {filteredList.slice(0, shownCount).map((p) => {

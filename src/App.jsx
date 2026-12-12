@@ -2,7 +2,7 @@ import { HashRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-
 import { AuthProvider, useAuth } from './auth/AuthContext.jsx';
 import { configError } from './lib/supabase.js';
 import Layout from './components/Layout.jsx';
-import { Loading } from './components/Ui.jsx';
+import { AppSkeleton } from './components/Skeletons.jsx';
 import Landing from './pages/Landing.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -17,7 +17,7 @@ import Utang from './pages/Utang.jsx';
 function RequireAuth() {
   const { status, message, retry } = useAuth();
   const location = useLocation();
-  if (status === 'loading') return <div className="mx-auto w-full px-4 py-5"><Loading text="Loading…" variant="detail" /></div>;
+  if (status === 'loading') return <AppSkeleton path={location.pathname} />;
   if (status === 'anon') return location.pathname === '/' ? <Landing /> : <Navigate to="/login" replace />;
   if (status === 'error') return (
     <div className="mx-auto w-full px-4 py-5 text-center">

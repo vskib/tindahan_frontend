@@ -5,7 +5,8 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { useFetch } from '../lib/hooks.js';
 import { todayYmd } from '../lib/format.js';
 import { centavosToInput, parsePesos, pesos } from '../lib/money.js';
-import { ErrorAlert, Loading } from './Ui.jsx';
+import { ErrorAlert } from './Ui.jsx';
+import { CashDrawerSkeleton } from './Skeletons.jsx';
 
 export default function CashDrawer() {
   const auth = useAuth();
@@ -78,7 +79,7 @@ export default function CashDrawer() {
           <RefreshCw className="size-4" aria-hidden="true" />
         </button>
       </div>
-      {drawer.loading && !data ? <Loading variant="detail" /> : drawer.error ? <div className="p-4"><ErrorAlert error={drawer.error} onRetry={drawer.reload} /></div> : (
+      {drawer.loading && !data ? <CashDrawerSkeleton /> : drawer.error ? <div className="p-4"><ErrorAlert error={drawer.error} onRetry={drawer.reload} /></div> : (
         <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
           <form className="flex flex-col gap-2" onSubmit={(event) => save(event, 'opening_cash_centavos', openingAmount)}>
             <label htmlFor="opening-cash" className="text-sm font-medium">Opening cash / panukli float (₱)</label>

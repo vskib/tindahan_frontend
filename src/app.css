@@ -64,6 +64,23 @@
 
 .note-partial { padding: .5rem .75rem; border-radius: .5rem; color: #5c3d00; background: #fff3c4; }
 
+/* ---- loading placeholders (components/Skeletons.jsx) ---- */
+@layer components { .sk { position: relative; display: inline-block; max-width: 100%; vertical-align: top; border-radius: .375rem; } }
+.sk-line { height: 1lh; }
+.sk::before { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, var(--sk, #dde6e0) 30%, var(--sk-shine, #eef3f0) 50%, var(--sk, #dde6e0) 70%) 0 0 / 300% 100%; animation: sk-shimmer 1.6s linear infinite; content: ""; }
+.sk-line::before { inset-block: .2lh; }
+.today-panel .sk { --sk: rgb(255 255 255 / .18); --sk-shine: rgb(255 255 255 / .32); }
+.sk-static, .sk-tile .pos-product-card { cursor: default; }
+.sk-static:hover { background: transparent; }
+.sk-tile .pos-product-band { background: #b9c6be; }
+.sk-tile .price-tag { background: #dde6e0; }
+.trend-plot .sk-trend path { stroke: #c9d6ce; }
+/* Skipped when the sign-in check is quick, so signed-out visitors do not see the app flash by. */
+.app-skeleton { animation: sk-appear 1ms .15s both; }
+@keyframes sk-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes sk-appear { from { visibility: hidden; } to { visibility: visible; } }
+@media (prefers-reduced-motion: reduce) { .sk::before { animation: none; } }
+
 /* ---- selling ---- */
 .pos-workspace { align-items: start; gap: 1rem; }
 .pos-product-panel { min-width: 0; }
@@ -121,8 +138,15 @@
 .pos-order-bar { position: fixed; right: .75rem; bottom: calc(72px + env(safe-area-inset-bottom)); left: .75rem; z-index: 20; display: grid; gap: .5rem; }
 .app-shell .pos-order-bar .btn { min-height: 3.25rem; padding-inline: 1rem; font-size: 1rem; box-shadow: 0 6px 20px rgb(16 24 47 / .3); }
 
+/* ---- camera scanner ---- */
+.scan-view { position: relative; display: grid; aspect-ratio: 4 / 3; max-height: 55dvh; width: 100%; place-items: center; overflow: hidden; border-radius: .5rem; color: #fff; background: var(--ink); }
+.scan-view video { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+.scan-starting { z-index: 1; display: grid; justify-items: center; gap: .5rem; }
+.scan-box { z-index: 1; border: 3px solid var(--karton); border-radius: .5rem; box-shadow: 0 0 0 100vmax rgb(16 24 47 / .45); }
+
 /* ---- dashboard ---- */
-.today-panel { padding: 1.25rem; border-radius: .75rem; color: #fff; background: var(--shade); }
+/* Room for the profit note, so the charts below stay put whether or not it shows. */
+.today-panel { min-height: 24.25rem; padding: 1.25rem; border-radius: .75rem; color: #fff; background: var(--shade); }
 .today-panel h2 { font-size: 1.0625rem; font-weight: 550; }
 .today-total { font-size: clamp(2.5rem, 2rem + 2.5vw, 3.5rem); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .today-panel dl { margin-top: 1rem; border-top: 1px solid rgb(255 255 255 / .25); }
@@ -216,7 +240,7 @@
   .app-shell .stack-table td:is(.stack-title, .stack-actions) { grid-column: 1 / -1; }
   .app-shell .stack-table td.stack-title { font-size: 1.0625rem; font-weight: 600; }
   .app-shell .stack-table td.stack-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-  .stack-table td.stack-actions .btn { margin: 0; }
+  .stack-table td.stack-actions :is(.btn, .sk) { margin: 0; }
 }
 @media (max-width: 420px) {
   .pos-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem .625rem; }

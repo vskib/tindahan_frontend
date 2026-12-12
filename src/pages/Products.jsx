@@ -9,7 +9,8 @@ import { MAX_PRODUCT_IMAGE_SIZE, PRODUCT_IMAGE_TYPES, productImageUrl, removePro
 import ScannerStatus from '../components/ScannerStatus.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
-import { Empty, ErrorAlert, FieldError, Loading, Spin } from '../components/Ui.jsx';
+import { Empty, ErrorAlert, FieldError, Spin } from '../components/Ui.jsx';
+import { SkeletonRows } from '../components/Skeletons.jsx';
 import { useHidBarcodeScanner } from '../components/BarcodeScanner.jsx';
 
 // Defined at module level on purpose: a component defined INSIDE another component gets a new identity on every
@@ -296,6 +297,11 @@ export default function Products() {
           <table className="table stack-table products-table mb-0">
             <thead><tr><th>Product</th><th>Category</th><th>Barcode / SKU</th><th>Sale type</th><th className="text-right">Sale price</th>{isOwner && <th className="text-right">Cost</th>}<th className="text-right">In stock</th>{isOwner && <th>Status</th>}{isOwner && <th />}</tr></thead>
             <tbody>
+              {list.loading && !list.data && <SkeletonRows cells={[
+                { kind: 'title', thumb: true }, { label: 'Category', w: '4.25rem' }, { label: 'Barcode', w: '5.4rem' }, { label: 'Sold as', w: '4rem' }, { label: 'Sale price', money: true, w: '3rem' },
+                isOwner && { label: 'Cost', money: true, w: '3rem' }, { label: 'In stock', money: true, w: '1.5rem' },
+                isOwner && { label: 'Status', kind: 'badge', w: '3.75rem' }, isOwner && { kind: 'actions', buttons: ['3.25rem', '4.75rem'] },
+              ]} />}
               {rows.map((p) => (
                 <tr key={p.id} className={p.is_active ? '' : 'text-base-content/50'}>
                   <td className="stack-title"><div className="flex items-center gap-2">
@@ -318,7 +324,6 @@ export default function Products() {
             </tbody>
           </table>
         </div>
-        {list.loading && !list.data && <Loading variant="table" />}
         {list.data && rows.length === 0 && <Empty>{q ? 'No products match your search.' : 'No products yet.'}</Empty>}
         <div className="border-t border-base-300 px-4 py-3"><Pagination page={page} pageSize={pageSize} total={list.data?.total ?? 0} onPage={setPage} /></div>
       </div>
