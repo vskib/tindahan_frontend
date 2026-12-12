@@ -10,6 +10,7 @@ import POS from './pages/POS.jsx';
 import Products from './pages/Products.jsx';
 import Inventory from './pages/Inventory.jsx';
 import Sales from './pages/Sales.jsx';
+import Cash from './pages/Cash.jsx';
 import Account from './pages/Account.jsx';
 import Utang from './pages/Utang.jsx';
 
@@ -45,6 +46,7 @@ export default function App() {
             <Route path="pos" element={<POS />} />
             <Route path="products" element={<Products />} />
             <Route path="sales" element={<Sales />} />
+            <Route path="cash" element={<Cash />} />
             <Route path="account" element={<Account />} />
             <Route path="utang" element={<Utang />} />
             <Route element={<RequireOwner />}>

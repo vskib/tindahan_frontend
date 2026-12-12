@@ -4,13 +4,16 @@ import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useFetch } from '../lib/hooks.js';
 import { addDays, formatDateTime, todayYmd } from '../lib/format.js';
-import { parsePesos, pesos } from '../lib/money.js';
+import { pesos } from '../lib/money.js';
+import { summarizeProfit, uncostedNote } from '../lib/profit.js';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import Receipt from '../components/Receipt.jsx';
-import CashDrawer from '../components/CashDrawer.jsx';
 import { Empty, ErrorAlert, Loading } from '../components/Ui.jsx';
 import SalesReportModal from '../components/SalesReportModal.jsx';
+
+const PAYMENTS = { cash: 'Cash', ewallet: 'GCash / Maya', utang: 'Utang' };
+const noCost = <span className="font-normal text-base-content/70">No costs yet</span>;
 
 const weekStart = (ymd) => {
   const weekday = new Date(`${ymd}T00:00:00Z`).getUTCDay();
@@ -30,9 +33,9 @@ function SaleDetail({ id, onClose }) {
       {receipt && (
         <div className="space-y-4">
           <section aria-label="Transaction summary" className="grid gap-2 rounded-lg border border-base-300 p-3 text-sm sm:grid-cols-3">
-            <div><span className="block text-base-content/60">Transaction</span><strong>{sale.txn_no}</strong></div>
-            <div><span className="block text-base-content/60">Date and time</span><strong>{formatDateTime(sale.created_at)}</strong></div>
-            <div><span className="block text-base-content/60">Cashier</span><strong>{sale.cashier?.full_name ?? '—'}</strong></div>
+            <div><span className="block text-base-content/70">Transaction</span><strong>{sale.txn_no}</strong></div>
+            <div><span className="block text-base-content/70">Date and time</span><strong>{formatDateTime(sale.created_at)}</strong></div>
+            <div><span className="block text-base-content/70">Cashier</span><strong>{sale.cashier?.full_name ?? '—'}</strong></div>
           </section>
           <section aria-label="Items sold">
             <h3 className="mb-2 font-semibold">Items sold</h3>
@@ -72,11 +75,6 @@ export default function Sales() {
   const [reportOpen, setReportOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [viewing, setViewing] = useState(null);
-  const [expenseDate, setExpenseDate] = useState(today);
-  const [expenseDescription, setExpenseDescription] = useState('');
-  const [expenseAmount, setExpenseAmount] = useState('');
-  const [expenseSaving, setExpenseSaving] = useState(false);
-  const [expenseError, setExpenseError] = useState(null);
   const pageSize = 20;
   const rangeError = !from || !to ? 'Select a start and end date.' : to < from ? 'The end date must be on or after the start date.' : null;
 
@@ -85,7 +83,6 @@ export default function Sales() {
   const report = useFetch(() => (!reportRequested || rangeError ? Promise.resolve(null) : api(`/api/reports/period-sales?from=${from}&to=${to}&period=${period}`)), [from, to, period, rangeError, reportRequested]);
   const startingDrawer = useFetch(() => (!reportRequested || rangeError ? Promise.resolve(null) : api(`/api/cash-drawer?date=${from}`)), [from, rangeError, reportRequested]);
   const endingDrawer = useFetch(() => (!reportRequested || rangeError ? Promise.resolve(null) : api(`/api/cash-drawer?date=${to}`)), [to, rangeError, reportRequested]);
-  const expenses = useFetch(() => (!isOwner || rangeError ? Promise.resolve(null) : api(`/api/expenses?from=${from}&to=${to}`)), [from, to, isOwner, rangeError]);
 
   const setRange = (a, b, filter = 'custom', group = 'day') => {
     setFrom(a); setTo(b); setPage(1); setDateFilter(filter); setPeriod(group);
@@ -96,40 +93,6 @@ export default function Sales() {
     else if (filter === 'week') setRange(weekStart(today), today, 'week', 'week');
     else if (filter === 'month') setRange(`${today.slice(0, 7)}-01`, today, 'month', 'month');
     else setPeriod('day');
-  };
-  const addExpense = async (event) => {
-    event.preventDefault();
-    setExpenseError(null);
-    const amount_centavos = parsePesos(expenseAmount);
-    if (!expenseDate || !expenseDescription.trim() || amount_centavos == null) {
-      setExpenseError('Enter the expense date, description, and a valid amount.');
-      return;
-    }
-    setExpenseSaving(true);
-    try {
-      await api('/api/expenses', {
-        method: 'POST',
-        body: { expense_date: expenseDate, description: expenseDescription.trim(), amount_centavos },
-      });
-      setExpenseDescription('');
-      setExpenseAmount('');
-      expenses.reload();
-      report.reload();
-    } catch (error) {
-      setExpenseError(error.message);
-    } finally {
-      setExpenseSaving(false);
-    }
-  };
-  const deleteExpense = async (id) => {
-    setExpenseError(null);
-    try {
-      await api(`/api/expenses/${id}`, { method: 'DELETE' });
-      expenses.reload();
-      report.reload();
-    } catch (error) {
-      setExpenseError(error.message);
-    }
   };
   const generateReport = () => {
     setReportOpen(true);
@@ -145,12 +108,6 @@ export default function Sales() {
   const dayRows = days.data?.data ?? [];
   const reportRows = report.data?.data ?? [];
   const inventory = report.data?.inventory ?? null;
-  const expenseRows = expenses.data?.data ?? [];
-  const estimatedProfitComplete = isOwner && reportRows.length > 0 && reportRows.every((row) =>
-    row.profit_complete === true && row.estimated_gross_profit_centavos != null);
-  const estimatedProfitTotal = estimatedProfitComplete
-    ? reportRows.reduce((sum, row) => sum + Number(row.estimated_gross_profit_centavos), 0)
-    : null;
   const downloadReport = () => {
     const escape = (value) => {
       let text = String(value);
@@ -159,7 +116,7 @@ export default function Sales() {
       return `"${text.replaceAll('"', '""')}"`;
     };
     const csvRows = [
-      ['Section', 'Period / Product', 'Transactions', 'Units sold', 'Total sales (PHP)', ...(isOwner ? ['Estimated gross profit (based on current costs; PHP)', 'Business expenses (PHP)', 'Net profit (PHP)'] : []), 'Average sale (PHP)', 'Starting inventory (units)', 'Ending inventory (units)', 'Inventory change (units)', 'Current inventory (units)', 'Product status'],
+      ['Section', 'Period / Product', 'Transactions', 'Units sold', 'Total sales (PHP)', ...(isOwner ? ['Sales without a recorded cost (PHP)', 'Estimated gross profit (based on costs when sold; PHP)', 'Business expenses (PHP)', 'Net profit (PHP)'] : []), 'Average sale (PHP)', 'Starting inventory (units)', 'Ending inventory (units)', 'Inventory change (units)', 'Current inventory (units)', 'Product status'],
       ...reportRows.map((r) => {
         const total = Number(r.total_centavos) / 100;
         const average = Number(r.txn_count || 0) > 0 ? total / Number(r.txn_count) : 0;
@@ -171,34 +128,31 @@ export default function Sales() {
           total.toFixed(2),
         ];
         if (isOwner) row.push(
-          r.profit_complete ? (Number(r.estimated_gross_profit_centavos) / 100).toFixed(2) : 'MISSING COST DATA',
+          (summarizeProfit([r]).uncosted / 100).toFixed(2),
+          r.estimated_gross_profit_centavos != null ? (Number(r.estimated_gross_profit_centavos) / 100).toFixed(2) : 'MISSING COST DATA',
           (Number(r.expense_total_centavos || 0) / 100).toFixed(2),
-          r.profit_complete ? (Number(r.net_profit_centavos) / 100).toFixed(2) : 'MISSING COST DATA',
+          r.net_profit_centavos != null ? (Number(r.net_profit_centavos) / 100).toFixed(2) : 'MISSING COST DATA',
         );
         row.push(average.toFixed(2), '', '', '', '', '');
         return row;
       }),
     ];
     if (inventory) {
+      // Inventory figures start after the sales columns, which differ by role.
+      const line = (name, ...values) => ['Inventory', name, ...Array(csvRows[0].indexOf('Starting inventory (units)') - 2).fill(''), ...values];
       csvRows.push(
         [],
-        ['Inventory', `Total at start of ${inventory.starting_date}`, '', '', '', '', '', inventory.starting_units],
-        ['Inventory', `Total at end of ${inventory.ending_date}`, '', '', '', '', '', '', inventory.ending_units],
-        ['Inventory', 'Current total units', '', '', '', '', '', '', '', '', inventory.current_units],
-        ...inventory.products.map((product) => [
-          'Inventory',
+        line(`Total at start of ${inventory.starting_date}`, inventory.starting_units),
+        line(`Total at end of ${inventory.ending_date}`, '', inventory.ending_units),
+        line('Current total units', '', '', '', inventory.current_units),
+        ...inventory.products.map((product) => line(
           product.name,
-          '',
-          '',
-          '',
-          '',
-          '',
           product.starting_qty,
           product.ending_qty,
           product.ending_qty - product.starting_qty,
           product.current_qty,
           product.is_active ? 'Active' : 'Archived',
-        ]),
+        )),
       );
     }
     const csv = csvRows.map((row) => row.map(escape).join(',')).join('\r\n');
@@ -221,91 +175,98 @@ export default function Sales() {
     expense_total_centavos: s.expense_total_centavos + Number(r.expense_total_centavos || 0),
   }), { txn_count: 0, total_centavos: 0, qty_sold: 0, expense_total_centavos: 0 });
   const averageSale = reportTotals.txn_count > 0 ? reportTotals.total_centavos / reportTotals.txn_count : 0;
+  const profit = summarizeProfit(reportRows);
+  const netProfit = profit.grossProfit == null ? null : profit.grossProfit - reportTotals.expense_total_centavos;
   const reportHeading = period === 'day' ? 'Daily sales report' : period === 'week' ? 'Weekly sales report' : 'Monthly sales report';
+  const yesterday = addDays(today, -1);
+  const ranges = [
+    ['Today', () => applyDateFilter('today'), from === today && to === today],
+    ['Yesterday', () => setRange(yesterday, yesterday), from === yesterday && to === yesterday],
+    ['This week', () => applyDateFilter('week'), dateFilter === 'week'],
+    ['Last 7 days', () => setRange(addDays(today, -6), today), dateFilter === 'custom' && from === addDays(today, -6) && to === today],
+    ['This month', () => applyDateFilter('month'), dateFilter === 'month'],
+  ];
   return (
     <>
-      <h1 className="mb-4 text-2xl font-bold">Sales history</h1>
-      <CashDrawer />
-      <div className="mb-3 flex flex-wrap items-end gap-2">
-        <div className="flex flex-col"><label className="mb-1 text-sm font-medium" htmlFor="from">From</label><input id="from" type="date" className="input input-bordered" value={from} max={today} onChange={(e) => setRange(e.target.value, to)} /></div>
-        <div className="flex flex-col"><label className="mb-1 text-sm font-medium" htmlFor="to">To</label><input id="to" type="date" className="input input-bordered" value={to} max={today} onChange={(e) => setRange(from, e.target.value)} /></div>
-        <div className="flex flex-wrap gap-1">
-          <button className="btn btn-outline btn-secondary" onClick={() => applyDateFilter('today')}>Today</button>
-          <button className="btn btn-outline btn-secondary" onClick={() => setRange(addDays(today, -1), addDays(today, -1))}>Yesterday</button>
-          <button className="btn btn-outline btn-secondary" onClick={() => setRange(addDays(today, -6), today)}>Last 7 days</button>
-          <button className="btn btn-outline btn-secondary" onClick={() => applyDateFilter('week')}>This week</button>
-          <button className="btn btn-outline btn-secondary" onClick={() => applyDateFilter('month')}>This month</button>
+      <h1 className="page-title mb-4">Sales history</h1>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="filter-pills" role="group" aria-label="Dates to show">
+          {ranges.map(([label, apply, active]) => <button key={label} type="button" aria-pressed={active} onClick={apply}>{label}</button>)}
+        </div>
+        <div className="flex gap-2">
+          <label className="flex min-w-0 flex-col text-sm" htmlFor="from"><span className="mb-1 font-medium">From</span><input id="from" type="date" className="input input-bordered w-full" value={from} max={today} onChange={(e) => setRange(e.target.value, to)} /></label>
+          <label className="flex min-w-0 flex-col text-sm" htmlFor="to"><span className="mb-1 font-medium">To</span><input id="to" type="date" className="input input-bordered w-full" value={to} max={today} onChange={(e) => setRange(from, e.target.value)} /></label>
         </div>
       </div>
-      {rangeError && <div className="alert alert-warning">{rangeError}</div>}
-      <ErrorAlert error={list.error ?? days.error ?? report.error ?? expenses.error ?? expenseError} onRetry={() => { list.reload(); days.reload(); report.reload(); expenses.reload(); }} />
+      {rangeError && <div className="alert alert-warning mb-3">{rangeError}</div>}
+      <ErrorAlert error={list.error ?? days.error ?? report.error} onRetry={() => { list.reload(); days.reload(); report.reload(); }} />
 
-      {isOwner && (
-        <div className="card mb-3 border border-base-300 bg-base-100 shadow-sm">
-          <div className="border-b border-base-300 px-4 py-3">
-            <strong>Business expenses</strong>
-            <div className="mt-1 text-sm text-base-content/60">Record purchases, utility bills, rent, and other expenses. These will be deducted from profit.</div>
-          </div>
-          <form className="grid gap-3 p-4 md:grid-cols-[150px_minmax(0,1fr)_180px_auto]" onSubmit={addExpense}>
-            <label className="flex flex-col text-sm"><span className="mb-1 font-medium">Date</span><input type="date" className="input input-bordered" value={expenseDate} max={today} onChange={(e) => setExpenseDate(e.target.value)} /></label>
-            <label className="flex flex-col text-sm"><span className="mb-1 font-medium">Description</span><input className="input input-bordered" placeholder="e.g. Calculator" value={expenseDescription} maxLength={120} onChange={(e) => setExpenseDescription(e.target.value)} /></label>
-            <label className="flex flex-col text-sm"><span className="mb-1 font-medium">Amount (₱)</span><input inputMode="decimal" className="input input-bordered" placeholder="0.00" value={expenseAmount} onChange={(e) => setExpenseAmount(e.target.value)} /></label>
-            <button className="btn btn-primary md:self-end" type="submit" disabled={expenseSaving}>{expenseSaving ? 'Saving…' : 'Add expense'}</button>
-          </form>
-          {expenses.loading && !expenses.data ? <Loading variant="table" /> : expenseRows.length === 0 ? <Empty>No business expenses recorded for this period.</Empty> : (
-            <div className="overflow-x-auto"><table className="table table-xs mb-0">
-              <thead><tr><th>Date</th><th>Description</th><th className="text-right">Amount</th><th /></tr></thead>
-              <tbody>{expenseRows.map((expense) => (
-                <tr key={expense.id}><td>{expense.expense_date}</td><td>{expense.description}</td><td className="money font-semibold">{pesos(expense.amount_centavos)}</td><td className="text-right"><button type="button" className="btn btn-ghost btn-xs text-error" onClick={() => deleteExpense(expense.id)}>Delete</button></td></tr>
-              ))}</tbody>
-            </table></div>
-          )}
+      <section className="card mb-4 border border-base-300 bg-base-100" aria-labelledby="transactions-heading">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-base-300 px-4 py-3">
+          <h2 id="transactions-heading" className="font-semibold">{isOwner ? 'Transactions' : 'Your transactions'}</h2>
+          {isOwner && days.data && <span>{grandCount} {grandCount === 1 ? 'sale' : 'sales'}, <strong className="tabular-nums">{pesos(grand)}</strong></span>}
         </div>
-      )}
+        <div className="overflow-x-auto">
+          <table className="table stack-table mb-0">
+            <thead><tr><th>Date and time</th><th>Transaction no.</th><th>Cashier</th><th>Payment</th><th className="text-right">Total</th><th><span className="sr-only">Actions</span></th></tr></thead>
+            <tbody>{rows.map((s) => (
+              <tr key={s.id}><td className="stack-title whitespace-nowrap">{formatDateTime(s.created_at)}</td><td data-label="Transaction" className="whitespace-nowrap">{s.txn_no}</td><td data-label="Cashier">{s.cashier?.full_name}</td>
+                <td data-label="Payment"><span><span className={s.payment_method === 'utang' ? 'font-semibold text-error' : 'font-semibold'}>{PAYMENTS[s.payment_method] ?? 'Cash'}</span>
+                  {(s.payment_method ?? 'cash') === 'cash' && <span className="block text-sm text-base-content/70 tabular-nums">{pesos(s.cash_received_centavos)} given, {pesos(s.change_centavos)} change</span>}</span></td>
+                <td data-label="Total" className="money font-semibold">{pesos(s.total_centavos)}</td>
+                <td className="stack-actions text-right"><button className="btn btn-sm btn-outline btn-primary" onClick={() => setViewing(s.id)}>View receipt</button></td></tr>))}</tbody>
+          </table>
+        </div>
+        {list.loading && !list.data && <Loading variant="table" />}
+        {list.data && rows.length === 0 && <Empty>No sales for these dates.</Empty>}
+        <div className="border-t border-base-300 px-4 py-3"><Pagination page={page} pageSize={pageSize} total={list.data?.total ?? 0} onPage={setPage} /></div>
+      </section>
 
-      <div className="card mb-3 border border-base-300 bg-base-100 shadow-sm">
+      <section className="card mb-4 border border-base-300 bg-base-100" aria-labelledby="report-heading">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-4 py-3">
-          <strong>{reportHeading}</strong>
+          <div><h2 id="report-heading" className="font-semibold">{reportHeading}</h2><p className="text-sm text-base-content/70">{isOwner ? 'Profit, stock and cash for the dates above.' : 'Includes only your sales.'}</p></div>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="sr-only" htmlFor="report-period">Report period</label>
-            <select id="report-period" className="select select-bordered select-sm w-auto" value={dateFilter} onChange={(e) => applyDateFilter(e.target.value)}>
-              <option value="today">Today</option>
-              <option value="week">This week</option>
-              <option value="month">This month</option>
-              <option value="custom">Custom dates</option>
-            </select>
-            <button className="btn btn-sm btn-primary" onClick={generateReport} disabled={Boolean(rangeError) || report.loading}>Generate Report · Gumawa ng Ulat</button>
-            <button className="btn btn-sm btn-outline btn-primary" onClick={downloadReport} disabled={!reportRequested || report.loading || Boolean(report.error) || (!reportRows.length && !inventory)}>Download CSV</button>
+            <button className="btn btn-primary" onClick={generateReport} disabled={Boolean(rangeError) || report.loading}>Generate report</button>
+            <button className="btn btn-outline btn-primary" onClick={downloadReport} disabled={!reportRequested || report.loading || Boolean(report.error) || (!reportRows.length && !inventory)}>Download CSV</button>
           </div>
         </div>
-        {report.loading && reportRequested ? <Loading variant="table" /> : report.error ? null : !reportRequested ? <Empty>Select a date range, then generate a sales report.</Empty> : reportRows.length === 0 && !inventory ? <Empty>No sales for this period.</Empty> : (
-          <div className="overflow-x-auto"><table className="table table-xs mb-0">
+        {report.loading && reportRequested ? <Loading variant="table" /> : report.error ? null : !reportRequested ? <Empty>Generate a report to see totals for these dates.</Empty> : reportRows.length === 0 && !inventory ? <Empty>No sales for these dates.</Empty> : (
+          <>
+          <dl className="report-totals">
+            <div><dt>Total sales</dt><dd>{pesos(reportTotals.total_centavos)}</dd></div>
+            {isOwner && <>
+              <div><dt>Estimated profit</dt><dd>{profit.grossProfit == null ? noCost : pesos(profit.grossProfit)}</dd></div>
+              <div><dt>Expenses</dt><dd>{pesos(reportTotals.expense_total_centavos)}</dd></div>
+              <div><dt>Net profit</dt><dd className={netProfit < 0 ? 'text-error' : ''}>{netProfit == null ? noCost : pesos(netProfit)}</dd></div>
+            </>}
+            <div><dt>Average sale</dt><dd>{pesos(averageSale)}</dd></div>
+          </dl>
+          {isOwner && <div className="space-y-2 px-4 pb-3 text-sm">
+            {profit.uncosted > 0 && <p className="note-partial" role="note">{uncostedNote(profit.uncosted)}</p>}
+            <p className="text-base-content/70">Estimated profit uses each product’s cost when it was sold. Net profit is estimated profit minus expenses.</p>
+          </div>}
+          <div className="overflow-x-auto"><table className="table stack-table mb-0">
             <thead><tr><th>{period === 'day' ? 'Date' : period === 'week' ? 'Week starting (Monday)' : 'Month'}</th><th className="text-right">Transactions</th><th className="text-right">Units sold</th><th className="text-right">Total sales</th>{isOwner && <><th className="text-right">Estimated profit</th><th className="text-right">Expenses</th><th className="text-right">Net profit</th></>}<th className="text-right">Average sale</th></tr></thead>
             <tbody>{reportRows.map((r) => {
               const total = Number(r.total_centavos);
               const average = Number(r.txn_count || 0) > 0 ? total / Number(r.txn_count) : 0;
               return (
                 <tr key={r.period_start}>
-                  <td>{period === 'month' ? r.period_start.slice(0, 7) : r.period_start}</td>
-                  <td className="money">{r.txn_count}</td>
-                  <td className="money">{r.qty_sold ?? 0}</td>
-                  <td className="money font-semibold">{pesos(total)}</td>
-                  {isOwner && <td className="money font-semibold">{r.profit_complete ? pesos(r.estimated_gross_profit_centavos) : 'Missing cost data'}</td>}
-                  {isOwner && <td className="money">{pesos(r.expense_total_centavos || 0)}</td>}
-                  {isOwner && <td className={`money font-semibold ${r.profit_complete && r.net_profit_centavos < 0 ? 'text-error' : r.profit_complete ? 'text-success' : ''}`}>{r.profit_complete ? pesos(r.net_profit_centavos) : 'Missing cost data'}</td>}
-                  <td className="money">{pesos(average)}</td>
+                  <td className="stack-title">{period === 'month' ? r.period_start.slice(0, 7) : r.period_start}</td>
+                  <td data-label="Transactions" className="money">{r.txn_count}</td>
+                  <td data-label="Units sold" className="money">{r.qty_sold ?? 0}</td>
+                  <td data-label="Total sales" className="money font-semibold">{pesos(total)}</td>
+                  {isOwner && <td data-label="Estimated profit" className="money font-semibold">{r.estimated_gross_profit_centavos == null ? noCost : pesos(r.estimated_gross_profit_centavos)}</td>}
+                  {isOwner && <td data-label="Expenses" className="money">{pesos(r.expense_total_centavos || 0)}</td>}
+                  {isOwner && <td data-label="Net profit" className={`money font-semibold ${r.net_profit_centavos < 0 ? 'text-error' : ''}`}>{r.net_profit_centavos == null ? noCost : pesos(r.net_profit_centavos)}</td>}
+                  <td data-label="Average sale" className="money">{pesos(average)}</td>
                 </tr>
               );
             })}</tbody>
-          </table>
-          <div className="px-4 py-3 text-sm text-base-content/60 tabular-nums">
-            {reportTotals.txn_count} transactions · {reportTotals.qty_sold} units sold · Total {pesos(reportTotals.total_centavos)}{isOwner && <> · Estimated profit {estimatedProfitComplete ? pesos(estimatedProfitTotal) : 'missing cost data'} · Expenses {pesos(reportTotals.expense_total_centavos)} · Net profit {estimatedProfitComplete ? pesos(estimatedProfitTotal - reportTotals.expense_total_centavos) : 'missing cost data'}</>} · Average {pesos(averageSale)}
-          </div>
-          {isOwner && <p className="px-4 pb-3 text-sm text-base-content/60">Estimated gross profit uses current product costs. Net profit is estimated gross profit minus recorded business expenses. Data may be incomplete if a cost is unknown or has changed.</p>}
-          </div>
+          </table></div>
+          </>
         )}
-        {!isOwner && <div className="border-t border-base-300 px-4 py-3 text-sm text-base-content/60">This report includes only your sales.</div>}
-      </div>
+      </section>
 
       {isOwner && reportRequested && !report.loading && !report.error && inventory && (
         <div className="card mb-3 border border-base-300 bg-base-100 shadow-sm">
@@ -314,15 +275,15 @@ export default function Sales() {
             <span className="badge badge-primary">{inventory.current_units} units in current inventory</span>
           </div>
           <div className="card-body pb-0">
-            <p className="text-sm text-base-content/60">Starting inventory is the stock at the beginning of {inventory.starting_date}. Ending inventory is the stock at the end of {inventory.ending_date}. Current inventory is the stock when this report was generated.</p>
+            <p className="text-sm text-base-content/70">Starting inventory is the stock at the beginning of {inventory.starting_date}. Ending inventory is the stock at the end of {inventory.ending_date}. Current inventory is the stock when this report was generated.</p>
             <div className="grid grid-cols-12 gap-2 mb-3">
-              <div className="col-span-6 md:col-span-4"><div className="border border-base-300 rounded-md p-3 h-full"><div className="text-sm text-base-content/60">Starting inventory · {inventory.starting_date}</div><strong className="text-xl">{inventory.starting_units} units</strong></div></div>
-              <div className="col-span-6 md:col-span-4"><div className="border border-base-300 rounded-md p-3 h-full"><div className="text-sm text-base-content/60">Ending inventory · {inventory.ending_date}</div><strong className="text-xl">{inventory.ending_units} units</strong></div></div>
-              <div className="col-span-6 md:col-span-4"><div className="border border-base-300 rounded-md p-3 h-full"><div className="text-sm text-base-content/60">Current inventory total</div><strong className="text-xl">{inventory.current_units} units</strong></div></div>
+              <div className="col-span-6 md:col-span-4"><div className="border border-base-300 rounded-md p-3 h-full"><div className="text-sm text-base-content/70">Starting inventory · {inventory.starting_date}</div><strong className="text-xl">{inventory.starting_units} units</strong></div></div>
+              <div className="col-span-6 md:col-span-4"><div className="border border-base-300 rounded-md p-3 h-full"><div className="text-sm text-base-content/70">Ending inventory · {inventory.ending_date}</div><strong className="text-xl">{inventory.ending_units} units</strong></div></div>
+              <div className="col-span-6 md:col-span-4"><div className="border border-base-300 rounded-md p-3 h-full"><div className="text-sm text-base-content/70">Current inventory total</div><strong className="text-xl">{inventory.current_units} units</strong></div></div>
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="table table-xs mb-0">
+            <table className="table mb-0">
               <thead><tr><th>Product</th><th>Status</th><th className="text-right">Starting stock</th><th className="text-right">Ending stock</th><th className="text-right">Change</th><th className="text-right">Current stock</th></tr></thead>
               <tbody>{inventory.products.map((product) => {
                 const change = product.ending_qty - product.starting_qty;
@@ -346,26 +307,11 @@ export default function Sales() {
       {isOwner && dayRows.length > 0 && (
         <div className="card mb-3 border border-base-300 bg-base-100 shadow-sm">
           <div className="flex items-center justify-between border-b border-base-300 px-4 py-3"><strong>Sales by day</strong><span>{grandCount} sales · <strong>{pesos(grand)}</strong></span></div>
-          <table className="table table-xs mb-0"><thead><tr><th>Date</th><th className="text-right">Transactions</th><th className="text-right">Total sales</th></tr></thead>
+          <table className="table mb-0"><thead><tr><th>Date</th><th className="text-right">Transactions</th><th className="text-right">Total sales</th></tr></thead>
             <tbody>{dayRows.map((r) => <tr key={r.day}><td>{r.day}</td><td className="money">{r.txn_count}</td><td className="money">{pesos(Number(r.total_centavos))}</td></tr>)}</tbody></table>
         </div>
       )}
 
-      <div className="card border border-base-300 bg-base-100 shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="table mb-0">
-            <thead><tr><th>Transaction no.</th><th>Date and time</th><th>Cashier</th><th className="text-right">Total</th><th className="text-right">Cash</th><th className="text-right">Change (Sukli)</th><th /></tr></thead>
-            <tbody>{rows.map((s) => (
-              <tr key={s.id}><td className="whitespace-nowrap">{s.txn_no}</td><td className="whitespace-nowrap">{formatDateTime(s.created_at)}</td><td>{s.cashier?.full_name}</td>
-                <td className="money font-semibold">{pesos(s.total_centavos)}</td><td className="money">{pesos(s.cash_received_centavos)}</td><td className="money">{pesos(s.change_centavos)}</td>
-                <td className="text-right"><button className="btn btn-sm btn-outline btn-primary" onClick={() => setViewing(s.id)}>View</button></td></tr>))}</tbody>
-          </table>
-        </div>
-        {list.loading && !list.data && <Loading variant="table" />}
-        {list.data && rows.length === 0 && <Empty>No sales for this period.</Empty>}
-        <div className="flex items-center gap-2 border-t border-base-300 bg-base-100 px-4 py-3"><Pagination page={page} pageSize={pageSize} total={list.data?.total ?? 0} onPage={setPage} /></div>
-      </div>
-      {!isOwner && <p className="text-base-content/60 text-sm mt-2">You can see sales that you processed.</p>}
       {viewing && <SaleDetail id={viewing} onClose={() => setViewing(null)} />}
       {reportOpen && <SalesReportModal onClose={() => setReportOpen(false)} from={from} to={to} profile={profile}
         report={report.data} startingDrawer={startingDrawer.data} endingDrawer={endingDrawer.data}

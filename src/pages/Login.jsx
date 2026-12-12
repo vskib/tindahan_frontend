@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, ShieldCheck, Sparkles } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { categoryColor } from '../lib/categoryColor.js';
 import { Spin } from '../components/Ui.jsx';
 
 const LAST_ACCOUNT_KEY = 'tindahan.lastAccount';
@@ -32,25 +32,18 @@ export default function Login() {
           <span>TindaFlow</span>
         </Link>
         <div className="login-story-copy">
-          <span className="login-kicker"><i /> YOUR STORE</span>
-          <h1>Good to<br />have you back.</h1>
-          <p>Pick up where you left off. Your sales, inventory, and store details are ready.</p>
-          <div className="login-story-note"><Sparkles className="size-4 text-secondary" aria-hidden="true" /> Make every day a little easier.</div>
+          <h1>Ready to open the store?</h1>
+          <p>Sign in to sell, check stock and keep track of Utang.</p>
         </div>
-        <div className="login-story-bottom">
-          <span className="login-story-dot" />
-          Secure sign-in for your store team
+        <div className="login-sachets" aria-hidden="true">
+          {['Beverages', 'Snacks', 'Dairy', 'Household', 'Canned Goods'].map((name) => <span key={name} style={{ '--pack': categoryColor(name) }}><b /><i /></span>)}
         </div>
-        <span className="login-decoration login-decoration-one" aria-hidden="true" />
-        <span className="login-decoration login-decoration-two" aria-hidden="true" />
       </section>
 
       <section className="login-main">
-        <div className="login-main-top"><Link to="/">Back to home <ArrowUpRight className="size-4" aria-hidden="true" /></Link></div>
+        <div className="login-main-top"><Link to="/">Back to home</Link></div>
         <div className="login-form-wrap">
-          <div className="login-mobile-brand"><img src="/logo.webp" alt="" /><span>TindaFlow</span></div>
           <div className="login-form-heading">
-            <span className="login-form-eyebrow">WELCOME BACK</span>
             <h2>Sign in to your store</h2>
             <p>Use your store account to continue.</p>
           </div>
@@ -66,14 +59,12 @@ export default function Login() {
             </div>
             <label className="login-remember">
               <input type="checkbox" className="checkbox checkbox-sm" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
-              <span>Remember me</span>
-              <span className="login-remember-hint">on this device</span>
+              <span>Remember me on this device</span>
             </label>
-            <button className="btn btn-primary login-submit" disabled={busy}>{busy && <Spin />}Sign in <ArrowRight className="size-4" aria-hidden="true" /></button>
+            <button className="btn btn-primary login-submit" disabled={busy}>{busy && <Spin />}Sign in</button>
           </form>
-          <div className="login-form-footer"><ShieldCheck className="size-4" aria-hidden="true" /> Your administrator manages access to your store.</div>
+          <div className="login-form-footer">No account yet? Ask the store owner to add you.</div>
         </div>
-        <div className="login-main-footer">© TindaFlow <span>·</span> Easier store management</div>
       </section>
     </main>
   );

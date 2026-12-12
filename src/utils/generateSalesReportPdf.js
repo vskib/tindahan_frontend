@@ -15,7 +15,8 @@ export async function generateSalesReportPdf(report) {
     }
     doc.setFont('helvetica', options.bold ? 'bold' : 'normal');
     doc.setFontSize(options.size ?? 10);
-    doc.text(String(text), LEFT, y);
+    // The PDF's built-in font has no peso sign and would print a wrong character instead.
+    doc.text(String(text).replaceAll('₱', 'PHP '), LEFT, y);
     y += options.gap ?? LINE_HEIGHT;
   };
   const period = report.from === report.to ? report.from : `${report.from} to ${report.to}`;
@@ -25,15 +26,15 @@ export async function generateSalesReportPdf(report) {
   addLine(`Period: ${period}`);
   addLine(`Cashier / Owner: ${report.cashierName || '—'}`, { gap: 10 });
 
-  addLine('CASH DRAWER RECONCILIATION', { bold: true, size: 12, gap: 8 });
+  addLine('Cash drawer', { bold: true, size: 12, gap: 8 });
   [
     ['Starting counter cash', report.openingCash],
     ['Cash sales', report.reconciliation.cash_sales_centavos],
     ['GCash / Maya sales', report.reconciliation.ewallet_sales_centavos],
     ['Utang charged', report.reconciliation.utang_charged_centavos],
-    ['Utang payments collected (Hulog)', Number(report.reconciliation.hulog_cash_centavos ?? 0) + Number(report.reconciliation.hulog_ewallet_centavos ?? 0)],
-    ['Hulog paid in cash', report.reconciliation.hulog_cash_centavos],
-    ['Hulog paid via GCash / Maya', report.reconciliation.hulog_ewallet_centavos],
+    ['Utang payments collected', Number(report.reconciliation.hulog_cash_centavos ?? 0) + Number(report.reconciliation.hulog_ewallet_centavos ?? 0)],
+    ['Utang payments in cash', report.reconciliation.hulog_cash_centavos],
+    ['Utang payments by GCash / Maya', report.reconciliation.hulog_ewallet_centavos],
     ['Recorded cash expenses', report.reconciliation.business_expenses_centavos],
     ['Expected ending cash', report.expectedCash],
   ].forEach(([label, amount]) => addLine(`${label}: ${pesos(amount ?? 0)}`));
@@ -44,18 +45,22 @@ export async function generateSalesReportPdf(report) {
     y += 3;
   }
 
-  addLine('PROFIT SUMMARY', { bold: true, size: 12, gap: 8 });
-  addLine(`Gross revenue: ${pesos(report.grossRevenue)}`);
-  addLine(`Cost of goods: ${report.profitComplete ? pesos(report.costOfGoods) : 'Cost data incomplete'}`);
-  addLine(`Net profit: ${report.profitComplete ? pesos(report.netProfit) : 'Cost data incomplete'}`, { gap: 10 });
+  addLine(report.isOwner ? 'Profit summary' : 'Sales summary', { bold: true, size: 12, gap: 8 });
+  addLine(`Total sales: ${pesos(report.grossRevenue)}`);
+  if (report.isOwner) {
+    addLine(`Cost of goods: ${report.costOfGoods == null ? 'Unavailable' : pesos(report.costOfGoods)}`);
+    addLine(`Net profit: ${report.netProfit == null ? 'Unavailable' : pesos(report.netProfit)}`);
+    if (report.profitNote) addLine(report.profitNote, { size: 9 });
+  }
+  y += 3;
 
-  addLine('TOP-SELLING PRODUCTS', { bold: true, size: 12, gap: 8 });
+  addLine('Top-selling products', { bold: true, size: 12, gap: 8 });
   if (report.topProducts.length) {
     report.topProducts.forEach((product, index) => addLine(`${index + 1}. ${product.product_name} — ${product.qty_sold} sold (${pesos(product.total_centavos)})`));
   } else addLine('No products sold in this period.');
 
   y += 3;
-  addLine('LOW-STOCK ITEMS TO RESTOCK', { bold: true, size: 12, gap: 8 });
+  addLine('Items to restock', { bold: true, size: 12, gap: 8 });
   if (report.lowStock.length) {
     report.lowStock.forEach((product) => addLine(`${product.name} — ${product.stock_qty} left (restock at ${product.low_stock_threshold})`));
   } else addLine('No low-stock items.');

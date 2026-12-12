@@ -11,6 +11,7 @@
     "test:integration": "node scripts/run-integration-tests.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/signika": "^5.3.1",
     "@supabase/supabase-js": "^2.117.3",
     "@zxing/browser": "^0.2.1",
     "jspdf": "^4.2.1",

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Plus, Trash2, WalletCards } from 'lucide-react';
+import { ChevronLeft, Plus, Search, Trash2, WalletCards } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { isAmbiguous } from '../lib/checkout.js';
 import { useFetch } from '../lib/hooks.js';
@@ -50,6 +50,8 @@ function NewCustomerModal({ onClose, onSaved }) {
 export default function Utang() {
   const customers = useFetch(() => api('/api/customers'), []);
   const [selectedId, setSelectedId] = useState('');
+  const [search, setSearch] = useState('');
+  const [detailOpen, setDetailOpen] = useState(false);   // phones show the list or one customer, not both
   const [showNew, setShowNew] = useState(false);
   const [showRemove, setShowRemove] = useState(false);
   const [removeBusy, setRemoveBusy] = useState(false);
@@ -69,6 +71,7 @@ export default function Utang() {
   const createCustomer = (customer) => {
     setShowNew(false);
     setSelectedId(customer.id);
+    setDetailOpen(true);
     customers.reload();
   };
   const openPayment = (sale) => {
@@ -105,17 +108,24 @@ export default function Utang() {
       await api(`/api/customers/${selected.id}`, { method: 'DELETE' });
       setShowRemove(false);
       setSelectedId('');
+      setDetailOpen(false);
       customers.reload();
     } catch (e) { setRemoveError(e.message); }
     finally { setRemoveBusy(false); }
   };
   const sales = detail.data?.data.sales ?? [];
+  const people = customers.data?.data ?? [];
+  const query = search.trim().toLowerCase();
+  const matches = query ? people.filter((row) => `${row.name} ${row.nickname_address ?? ''}`.toLowerCase().includes(query)) : people;
+  const totalOwed = people.reduce((sum, row) => sum + Number(row.outstanding_centavos), 0);
+  const owing = people.filter((row) => Number(row.outstanding_centavos) > 0).length;
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div><div className="mb-1 text-xs font-bold tracking-widest text-base-content/50">CUSTOMER UTANG ACCOUNTS</div>
-          <h1 className="mb-1 text-2xl font-bold">Customer credit (Utang)</h1>
-          <p className="mb-0 text-sm text-base-content/60">Track customer Utang balances and record each payment.</p></div>
+        <div><h1 className="page-title">Customer credit (Utang)</h1>
+          {people.length > 0 && <p className="mt-1">{totalOwed > 0
+            ? <><strong className="text-xl text-error tabular-nums">{pesos(totalOwed)}</strong> owed by {owing} {owing === 1 ? 'customer' : 'customers'}</>
+            : 'Nobody owes the store right now.'}</p>}</div>
         <button className="btn btn-primary" onClick={() => setShowNew(true)}><Plus className="size-4" aria-hidden="true" />Add customer</button>
       </div>
       <ErrorAlert error={customers.error} onRetry={customers.reload} />
@@ -129,23 +139,26 @@ export default function Utang() {
         </div>
       )}
       {customers.data?.data.length > 0 && (
-        <div className="grid grid-cols-12 gap-4">
-          <aside className="col-span-12 lg:col-span-4">
+        <div className={`utang-layout${detailOpen ? ' is-detail' : ''}`}>
+          <aside className="utang-list" aria-label="Customers">
             <div className="card border border-base-300 bg-base-100">
-              <div className="border-b border-base-300 px-4 py-3"><strong>Customers</strong></div>
-              <div className="divide-y divide-base-300">
-                {customers.data.data.map((customer) => (
-                  <button key={customer.id} className={`w-full px-4 py-3 text-left transition hover:bg-base-200 ${selected?.id === customer.id ? 'bg-primary/5' : ''}`}
-                    onClick={() => setSelectedId(customer.id)}>
+              <label className="search-field m-3"><Search className="size-4" aria-hidden="true" />
+                <input type="search" placeholder="Search customers" aria-label="Search customers" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+              {matches.length === 0 && <Empty>No customer matches your search.</Empty>}
+              <div className="divide-y divide-base-300 border-t border-base-300">
+                {matches.map((customer) => (
+                  <button key={customer.id} type="button" className={`utang-person${selected?.id === customer.id ? ' is-selected' : ''}`} aria-pressed={selected?.id === customer.id}
+                    onClick={() => { setSelectedId(customer.id); setDetailOpen(true); }}>
                     <span className="flex items-center justify-between gap-2"><strong className="truncate">{customer.name}</strong>
-                      <span className="font-semibold tabular-nums">{pesos(customer.outstanding_centavos)}</span></span>
-                    <span className="block truncate text-xs text-base-content/60">{customer.nickname_address || 'No nickname or address'}</span>
+                      <span className={`font-semibold tabular-nums${customer.outstanding_centavos > 0 ? ' text-error' : ''}`}>{customer.outstanding_centavos > 0 ? pesos(customer.outstanding_centavos) : 'Paid'}</span></span>
+                    {customer.nickname_address && <span className="block truncate text-sm text-base-content/70">{customer.nickname_address}</span>}
                   </button>
                 ))}
               </div>
             </div>
           </aside>
-          <section className="col-span-12 min-w-0 lg:col-span-8" aria-label="Customer Utang history">
+          <section className="utang-detail" aria-label="Customer Utang history">
+            <button type="button" className="btn btn-ghost mb-2 lg:hidden" onClick={() => setDetailOpen(false)}><ChevronLeft className="size-4" aria-hidden="true" />All customers</button>
             {detail.error && <ErrorAlert error={detail.error} onRetry={detail.reload} />}
             {detail.loading && !detail.data && <Loading variant="detail" />}
             {detail.data && selected && (
@@ -153,12 +166,12 @@ export default function Utang() {
                 <div className="card mb-3 border border-base-300 bg-base-100">
                   <div className="flex flex-wrap items-start justify-between gap-3 p-4">
                     <div><h2 className="mb-1 text-lg font-bold">{selected.name}</h2>
-                      <p className="mb-0 text-sm text-base-content/60">{selected.nickname_address || 'No nickname or address'}</p>
-                      <p className="mb-0 mt-1 text-xs text-base-content/60">Utang limit: {selected.credit_limit_centavos == null ? 'No limit' : pesos(selected.credit_limit_centavos)}</p>
+                      {selected.nickname_address && <p className="text-sm text-base-content/70">{selected.nickname_address}</p>}
+                      <p className="mt-1 text-sm text-base-content/70">Utang limit: {selected.credit_limit_centavos == null ? 'No limit' : pesos(selected.credit_limit_centavos)}</p>
                     </div>
                     <div className="flex items-start gap-3">
-                      <div className="text-right"><div className="text-xs text-base-content/60">Outstanding Utang</div>
-                        <strong className="text-2xl tabular-nums">{pesos(detail.data.data.customer.outstanding_centavos)}</strong></div>
+                      <div className="text-right"><div className="text-sm text-base-content/70">Still owes</div>
+                        <strong className={`text-3xl tabular-nums${detail.data.data.customer.outstanding_centavos > 0 ? ' text-error' : ''}`}>{pesos(detail.data.data.customer.outstanding_centavos)}</strong></div>
                       {detail.data.data.customer.outstanding_centavos === 0 && (
                         <button className="btn btn-sm btn-outline btn-error" onClick={() => { setRemoveError(null); setShowRemove(true); }}
                           aria-label={`Remove ${selected.name} from Utang list`}>
@@ -175,9 +188,9 @@ export default function Utang() {
                       {sales.map((sale) => (
                         <article key={sale.id} className="p-4">
                           <div className="flex flex-wrap items-start justify-between gap-2">
-                            <div><strong>{sale.txn_no}</strong><div className="text-xs text-base-content/60">{formatDateTime(sale.created_at)} · {sale.cashier?.full_name ?? 'Cashier'}</div></div>
-                            <div className="text-right"><div className="text-xs text-base-content/60">Remaining</div>
-                              <strong className={`tabular-nums ${sale.balance_centavos ? 'text-warning' : 'text-success'}`}>{pesos(sale.balance_centavos)}</strong></div>
+                            <div><strong>{sale.txn_no}</strong><div className="text-sm text-base-content/70">{formatDateTime(sale.created_at)} · {sale.cashier?.full_name ?? 'Cashier'}</div></div>
+                            <div className="text-right"><div className="text-sm text-base-content/70">Remaining</div>
+                              <strong className={`tabular-nums ${sale.balance_centavos ? 'text-error' : 'text-success'}`}>{pesos(sale.balance_centavos)}</strong></div>
                           </div>
                           <ul className="my-3 grid gap-1 text-sm">
                             {sale.items.map((item, index) => <li key={`${item.product_id ?? item.product_name}-${index}`} className="flex justify-between gap-3">
@@ -186,10 +199,10 @@ export default function Utang() {
                           </ul>
                           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-base-200 pt-2 text-sm">
                             <span>Total {pesos(sale.total_centavos)} · Paid {pesos(sale.paid_centavos)}</span>
-                            {sale.balance_centavos > 0 && <button className="btn btn-sm btn-outline btn-primary" onClick={() => openPayment(sale)}>Record payment</button>}
+                            {sale.balance_centavos > 0 && <button className="btn btn-primary" onClick={() => openPayment(sale)}>Record payment</button>}
                           </div>
                           {sale.payments.length > 0 && <div className="mt-2 space-y-1">
-                            {sale.payments.map((payment) => <div key={payment.id} className="flex justify-between text-xs text-base-content/60">
+                            {sale.payments.map((payment) => <div key={payment.id} className="flex justify-between text-sm text-base-content/70">
                               <span>Payment · {payment.payment_method === 'ewallet' ? 'GCash / Maya' : 'Cash'} · {formatDateTime(payment.created_at)}{payment.cashier?.full_name ? ` · ${payment.cashier.full_name}` : ''}</span>
                               <strong className="money">{pesos(payment.amount_centavos)}</strong>
                             </div>)}

@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { CreditCard, Minus, Package, Plus, Printer, ScanBarcode, Search, Star, WalletCards, X } from 'lucide-react';
+import { CreditCard, Minus, PencilLine, Plus, Printer, ScanBarcode, Search, Star, X } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { isAmbiguous } from '../lib/checkout.js';
 import { useDebounced, useFetch } from '../lib/hooks.js';
 import { addCustomItem, addProduct, setQty, removeLine, cartTotal, cartCount, toCheckoutItems } from '../lib/cart.js';
 import { pesos, parsePesos, centavosToInput } from '../lib/money.js';
+import { categoryColor } from '../lib/categoryColor.js';
 import { productImageUrl } from '../lib/productImages.js';
+import { fetchAllProducts } from '../lib/products.js';
 import Receipt from '../components/Receipt.jsx';
 import Modal from '../components/Modal.jsx';
 import BarcodeScanner, { useHidBarcodeScanner } from '../components/BarcodeScanner.jsx';
+import ScannerStatus from '../components/ScannerStatus.jsx';
 import { ErrorAlert, Loading, Empty, Spin } from '../components/Ui.jsx';
+const CATALOG_STEP = 60;   // product cards drawn at a time, so large catalogs stay fast on phones
 const QUICK_CASH = [2000, 5000, 10000, 50000, 100000];   // centavos: ₱20 ₱50 ₱100 ₱500 ₱1,000
 const CHECKOUT_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const readLocalJson = (key, fallback) => {
@@ -41,6 +45,12 @@ function readPendingAttempt(storageKey) {
   return null;
 }
 
+/** A tapped product swings from its hook, so the cashier sees which one was added. */
+const sway = (tile) => {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  tile.animate?.([{ rotate: '0deg' }, { rotate: '-2.5deg' }, { rotate: '1.5deg' }, { rotate: '0deg' }], { duration: 320, easing: 'ease-out' });
+};
+
 export default function POS() {
   const { profile } = useAuth();
   const storageKey = profile?.id ? `che-tindahan:pending-checkout:${profile.id}` : null;
@@ -51,6 +61,8 @@ export default function POS() {
   const [catalogFilter, setCatalogFilter] = useState('all');
   const favoritesKey = `che-tindahan:favorites:${profile?.id ?? 'guest'}`;
   const fastKey = `che-tindahan:fast-items:${profile?.id ?? 'guest'}`;
+  const [shownCount, setShownCount] = useState(CATALOG_STEP);
+  useEffect(() => { setShownCount(CATALOG_STEP); }, [q, category, catalogFilter]);
   const [favorites, setFavorites] = useState(() => {
     const saved = readLocalJson(favoritesKey, []);
     return Array.isArray(saved) ? saved.filter((id) => typeof id === 'string') : [];
@@ -59,7 +71,7 @@ export default function POS() {
     const saved = readLocalJson(fastKey, {});
     return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
   });
-  const products = useFetch(() => api(`/api/products?pageSize=100&category=${encodeURIComponent(category)}&search=${encodeURIComponent(q)}`), [q, category]);
+  const products = useFetch(() => fetchAllProducts({ category, search: q }), [q, category]);
   const categories = useFetch(() => api('/api/product-categories'), []);
   const customers = useFetch(() => api('/api/customers'), []);
 
@@ -350,131 +362,130 @@ export default function POS() {
   ])];
   return (
     <>
-    <div className="pos-heading">
-      <div><h1>Sell</h1><p>Find products, build an order, and complete the sale.</p></div>
-      <span className="pos-live">Ready to sell</span>
-    </div>
+    <h1 className="sr-only">Sell</h1>
     <div className="pos-workspace grid grid-cols-12">
       <section className="pos-product-panel col-span-12 lg:col-span-8" aria-label="Product catalog">
-        <div className="mb-3 flex w-full flex-col gap-2 sm:flex-row sm:items-stretch">
+        <div className="mb-3 flex flex-col gap-2 md:flex-row">
           <div className="pos-search-wrap min-w-0 flex-1">
             <Search className="pos-search-icon" aria-hidden="true" />
-            <input ref={searchRef} className="input input-bordered input-lg h-12 min-h-12 w-full" placeholder="Search by name, SKU, or barcode…"
+            <input ref={searchRef} className="input input-bordered h-12 w-full" placeholder="Search name or barcode"
               aria-label="Search products by name or barcode" autoFocus value={search} disabled={locked}
               onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} />
+            <ScannerStatus status={scannerStatus} />
           </div>
-          <div className="flex shrink-0 gap-2">
-            <span className={`badge h-12 min-h-12 ${
-              scannerStatus.kind === 'success' ? 'badge-success'
-                : scannerStatus.kind === 'not-found' ? 'badge-warning'
-                  : scannerStatus.kind === 'processing' ? 'badge-info'
-                    : 'badge-neutral'
-            }`} role="status" aria-live="polite">{scannerStatus.text}</span>
-            <button className="btn btn-outline btn-primary h-12 min-h-12 flex-1 sm:flex-none" type="button" disabled={locked} onClick={() => { setCustomOpen(true); setMessage(null); }}>
-              Quick add / custom ₱
+          <div className="grid shrink-0 grid-cols-2 gap-2">
+            <button className="btn btn-outline h-12" type="button" disabled={locked} onClick={() => setScannerOpen(true)}>
+              <ScanBarcode className="size-5" aria-hidden="true" />Scan barcode
             </button>
-            <button className="btn btn-outline btn-primary h-12 min-h-12 flex-1 sm:flex-none" type="button" disabled={locked} onClick={() => setScannerOpen(true)}>
-              <ScanBarcode className="size-4" aria-hidden="true" />Scan barcode
+            <button className="btn btn-outline h-12" type="button" disabled={locked} onClick={() => { setCustomOpen(true); setMessage(null); }}>
+              <PencilLine className="size-5" aria-hidden="true" />Custom item
             </button>
           </div>
         </div>
-        <div className="pos-category-list" role="group" aria-label="Quick product filters">
+        <div className="pos-category-list" role="group" aria-label="Filter products">
           {[['all', 'All'], ['favorites', 'Favorites'], ['fast', 'Fast sellers']].map(([value, label]) => (
-            <button type="button" key={value} className="pos-category-pill" aria-pressed={catalogFilter === value} disabled={locked}
+            <button type="button" key={value} className="pos-category-pill" aria-pressed={catalogFilter === value && !category} disabled={locked}
               onClick={() => { setCatalogFilter(value); setCategory(''); setSearch(''); }}>{label}</button>
           ))}
-        </div>
-        <div className="pos-category-list" role="group" aria-label="Filter by category">
-          <button type="button" className="pos-category-pill" aria-pressed={!category} disabled={locked} onClick={() => setCategory('')}>All products</button>
           {categoryOptions.map((item) => (
-            <button type="button" key={item} className="pos-category-pill" aria-pressed={category === item} disabled={locked} onClick={() => setCategory(item)}>{item}</button>
+            <button type="button" key={item} className="pos-category-pill" style={{ '--pack': categoryColor(item) }} aria-pressed={category === item} disabled={locked}
+              onClick={() => { setCatalogFilter('all'); setCategory(item); }}><span className="pos-category-dot" aria-hidden="true" />{item}</button>
           ))}
         </div>
         <ErrorAlert error={products.error} onRetry={products.reload} />
         {products.loading && !products.data && <Loading variant="grid" />}
         {products.data && filteredList.length === 0 && <Empty>{catalogFilter === 'favorites' ? 'No favorites yet. Select a product star to add it here.' : catalogFilter === 'fast' ? 'Best-selling products will appear here after you make sales.' : 'No products found.'}</Empty>}
-        <div className="grid grid-cols-12 gap-3">
-          {filteredList.map((p) => {
+        <div className="pos-tiles">
+          {filteredList.slice(0, shownCount).map((p) => {
             const outOfStock = p.stock_qty < (p.sale_mode === 'bundle' ? p.pack_size : 1);
             const lowStock = p.sale_mode !== 'bundle' && p.stock_qty <= p.low_stock_threshold;
             const available = p.sale_mode === 'bundle' ? Math.floor(p.stock_qty / p.pack_size) : p.stock_qty;
+            const inOrder = cart.find((l) => l.product_id === p.id)?.qty ?? 0;
+            const favorite = favorites.includes(p.id);
             return (
-              <div className="relative col-span-6 md:col-span-6 2xl:col-span-4" key={p.id}>
-                <button className="pos-product-card w-full text-left focus-visible:outline" disabled={locked || outOfStock} onClick={() => add(p)}>
-                  <span className="pos-product-media bg-transparent border-0">
-                    {p.image_path ? <img className="pos-product-image w-full h-full p-1 object-contain mix-blend-multiply" src={productImageUrl(p.image_path)} alt="" /> : <Package className="pos-product-placeholder" aria-hidden="true" />}
-                  </span>
+              <div className={`pos-tile${inOrder ? ' is-in-order' : ''}`} style={{ '--pack': categoryColor(p.category) }} key={p.id}>
+                <button type="button" className="pos-product-card" disabled={locked || outOfStock} onClick={(e) => { add(p); sway(e.currentTarget.parentElement); }}>
                   <span className="pos-product-details">
+                    {p.image_path && <span className="pos-product-media">
+                      <img className="pos-product-image" src={productImageUrl(p.image_path)} alt="" loading="lazy" />
+                    </span>}
                     <span className="pos-product-name" title={p.name}>{p.name}</span>
-                    <span className="pos-product-sku">{p.category || (p.barcode ? `SKU ${p.barcode}` : 'No category or SKU')}</span>
                     <span className="pos-product-footer">
-                      <span className="pos-product-price">{pesos(p.price_centavos)}{p.sale_mode === 'bundle' ? ` / bundle of ${p.pack_size}` : ''}</span>
-                      <span className={`pos-product-stock badge ${outOfStock ? 'inventory-status-out' : lowStock ? 'inventory-status-low' : 'inventory-status-in'}`}>
+                      <span><span className="price-tag">{pesos(p.price_centavos)}</span>{p.sale_mode === 'bundle' && <span className="pos-product-bundle">{` / bundle of ${p.pack_size}`}</span>}</span>
+                      <span className={`pos-product-stock ${outOfStock ? 'is-out' : lowStock ? 'is-low' : ''}`}>
                         {outOfStock ? 'Out of stock' : p.sale_mode === 'bundle' ? `${available} bundles in stock` : lowStock ? `${available} left` : `${available} in stock`}
                       </span>
                     </span>
                   </span>
+                  <span className="pos-product-band">{p.category || 'No category'}</span>
+                  {inOrder > 0 && <span className="pos-tile-count">{inOrder}<span className="sr-only"> in this order</span></span>}
                 </button>
-                <button type="button" className="absolute right-3.5 top-3.5 z-10 grid size-9 place-items-center rounded-full border border-base-300 bg-white/95 text-amber-600 shadow-sm"
-                  aria-label={favorites.includes(p.id) ? `Remove ${p.name} from favorites` : `Add ${p.name} to favorites`}
-                  aria-pressed={favorites.includes(p.id)} disabled={locked} onClick={() => toggleFavorite(p.id)}>
-                  <Star className={`size-4 ${favorites.includes(p.id) ? 'fill-amber-400' : ''}`} aria-hidden="true" />
+                <button type="button" className="pos-favorite"
+                  aria-label={favorite ? `Remove ${p.name} from favorites` : `Add ${p.name} to favorites`}
+                  aria-pressed={favorite} disabled={locked} onClick={() => toggleFavorite(p.id)}>
+                  <Star className="size-4" fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
                 </button>
               </div>
             );
           })}
         </div>
+        {filteredList.length > shownCount && (
+          <div className="mt-4 text-center">
+            <p className="mb-2 text-sm text-base-content/60">Showing {shownCount} of {filteredList.length} products</p>
+            <button type="button" className="btn btn-outline btn-primary" onClick={() => setShownCount((count) => count + CATALOG_STEP)}>Show more products</button>
+          </div>
+        )}
       </section>
 
       <aside ref={orderRef} tabIndex={-1} className="pos-order col-span-12 lg:col-span-4" aria-label="Current order">
         <div className="pos-cart-panel card border border-base-300 bg-base-100 shadow-sm">
           <div className="pos-cart-header flex items-center justify-between border-b border-base-300 px-4 py-2">
             <strong className="text-base">Current order</strong>
-            <span className="badge badge-neutral">{cartCount(cart)} {cartCount(cart) === 1 ? 'item' : 'items'}</span>
+            <div className="flex items-center gap-2">
+              {phase === 'idle' && cart.length > 0 && (
+                <button type="button" className="btn btn-ghost btn-sm text-base-content/70" onClick={resetOrder}>Clear all items</button>
+              )}
+              <span className="badge badge-neutral">{cartCount(cart)} {cartCount(cart) === 1 ? 'item' : 'items'}</span>
+            </div>
           </div>
           <div className="pos-cart-items">
             {cart.length === 0 ? <Empty>Your cart is empty. Select a product to add it.</Empty> : (
-              <table className="table table-xs mb-0">
-                <tbody>
-                  {cart.map((l) => (
-                    <tr key={l.product_id}>
-                      <td className="ps-3"><div>{l.name}</div><div className="text-base-content/60 text-sm">
-                        {l.custom ? 'Custom price'
-                          : l.sale_mode === 'bundle'
-                          ? `${l.units_per_sale} units per bundle · ${pesos(l.price_centavos)} per bundle`
-                          : `${pesos(l.price_centavos)} each`}
-                      </div></td>
-                      <td style={{ width: 150 }}>
-                        {l.custom ? <span className="block text-center tabular-nums">1</span> : <div className="join">
-                          <button type="button" className="pos-quantity-step btn btn-outline join-item" aria-label={`Decrease ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty - 1)}><Minus className="size-4" aria-hidden="true" /></button>
-                          <input className="pos-quantity-input input input-bordered join-item text-center" inputMode="numeric" aria-label={`Quantity of ${l.name}`} value={qtyDraft?.id === l.product_id ? qtyDraft.text : l.qty} disabled={locked}
-                            onChange={(e) => typeQty(l, e.target.value)} onBlur={() => setQtyDraft(null)} />
-                          <button type="button" className="pos-quantity-step btn btn-outline join-item" aria-label={`Increase ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty + 1)}><Plus className="size-4" aria-hidden="true" /></button>
-                        </div>}
-                      </td>
-                      <td className="money">{pesos(l.price_centavos * l.qty)}</td>
-                      <td className="pe-2"><button className="btn btn-sm btn-ghost text-error" aria-label={`Remove ${l.name}`} disabled={locked}
-                        onClick={() => setCart((c) => removeLine(c, l.product_id))}><X className="size-4" aria-hidden="true" /></button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <ul className="divide-y divide-base-300">
+                {cart.map((l) => (
+                  <li className="pos-cart-line" key={l.product_id}>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <strong className="min-w-0 text-sm font-semibold">{l.name}</strong>
+                      <span className="shrink-0 text-xs text-base-content/60 tabular-nums">
+                        {l.custom ? 'Custom price' : l.sale_mode === 'bundle' ? `${pesos(l.price_centavos)} / bundle of ${l.units_per_sale}` : `${pesos(l.price_centavos)} each`}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {l.custom ? <span className="text-sm text-base-content/60 tabular-nums">Qty 1</span> : <div className="join">
+                        <button type="button" className="pos-quantity-step btn btn-outline join-item" aria-label={`Decrease ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty - 1)}><Minus className="size-4" aria-hidden="true" /></button>
+                        <input className="pos-quantity-input input input-bordered join-item text-center" inputMode="numeric" aria-label={`Quantity of ${l.name}`} value={qtyDraft?.id === l.product_id ? qtyDraft.text : l.qty} disabled={locked}
+                          onChange={(e) => typeQty(l, e.target.value)} onBlur={() => setQtyDraft(null)} />
+                        <button type="button" className="pos-quantity-step btn btn-outline join-item" aria-label={`Increase ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty + 1)}><Plus className="size-4" aria-hidden="true" /></button>
+                      </div>}
+                      <strong className="money ms-auto text-sm">{pesos(l.price_centavos * l.qty)}</strong>
+                      <button type="button" className="btn btn-sm btn-ghost px-2 text-error" aria-label={`Remove ${l.name}`} disabled={locked}
+                        onClick={() => setCart((c) => removeLine(c, l.product_id))}><X className="size-4" aria-hidden="true" /></button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
           <div className="pos-cart-footer">
             <div className="pos-payment-details">
-              <div className="flex items-center justify-between border-b border-base-300 pb-2 text-sm">
-                <span className="text-base-content/60">Subtotal</span><span className="money font-medium">{pesos(total)}</span>
-              </div>
-              <div className="flex justify-between items-end py-2">
+              <div className="flex justify-between items-end pb-2">
                 <span className="text-base-content/60">Total due</span>
                 <span className="cart-total" data-testid="total">{pesos(total)}</span>
               </div>
               <div className="mb-2">
                 <div className="label-text mb-1 block font-medium">Payment method</div>
-                <div className="grid grid-cols-3 gap-1" role="group" aria-label="Payment method">
+                <div className="grid grid-cols-[2fr_3fr_3.4fr] gap-1" role="group" aria-label="Payment method">
                   { [['cash', 'Cash'], ['ewallet', 'GCash / Maya'], ['utang', 'Charge to Utang']].map(([value, label]) => (
-                    <button key={value} type="button" className={`btn btn-sm px-1 ${paymentMethod === value ? 'btn-primary' : 'btn-outline'}`}
+                    <button key={value} type="button" className={`btn btn-sm whitespace-nowrap px-0 ${paymentMethod === value ? 'btn-primary' : 'btn-outline'}`}
                       aria-pressed={paymentMethod === value} disabled={locked}
                       onClick={() => { setPaymentMethod(value); setMessage(null); }}>{label}</button>
                   ))}
@@ -485,9 +496,9 @@ export default function POS() {
                 <input id="cash" className={`input input-bordered input-lg w-full ${cashText && cash === null ? 'input-error' : ''}`} inputMode="decimal" placeholder="0.00"
                   value={cashText} disabled={locked} onChange={(e) => setCashText(e.target.value)} />
                 {cashText && cash === null && <div className="text-sm text-error">Enter a valid amount, such as 100 or 100.50.</div>}
-                <div className="my-2 flex flex-wrap gap-1">
-                  <button className="btn btn-sm btn-outline btn-secondary" disabled={locked || total === 0} onClick={() => setCashText(centavosToInput(total))}>Exact</button>
-                  {QUICK_CASH.map((c) => <button key={c} className="btn btn-sm btn-outline btn-secondary" disabled={locked} onClick={() => setCashText(centavosToInput(c))}>{pesos(c).replace('.00', '')}</button>)}
+                <div className="my-2 grid grid-cols-6 gap-1">
+                  <button className="btn btn-sm btn-outline btn-secondary px-0" disabled={locked || total === 0} onClick={() => setCashText(centavosToInput(total))}>Exact</button>
+                  {QUICK_CASH.map((c) => <button key={c} className="btn btn-sm btn-outline btn-secondary px-0" disabled={locked} onClick={() => setCashText(centavosToInput(c))}>{pesos(c).replace('.00', '')}</button>)}
                 </div>
                 {cash !== null && cart.length > 0 && (enough
                   ? <div className="change-box text-success" data-testid="change">Change (Sukli): {pesos(cash - total)}</div>
@@ -526,9 +537,6 @@ export default function POS() {
                     <button className="btn btn-sm btn-outline btn-neutral" onClick={submit} disabled={checking}>Retry the same sale</button>
                   </div>
                 </div>
-              )}
-              {phase === 'idle' && cart.length > 0 && (
-                <button className="btn btn-ghost btn-sm text-base-content/60 w-full mt-1" onClick={resetOrder}>Clear all items</button>
               )}
             </div>
             {phase !== 'unknown' && (
@@ -569,7 +577,7 @@ export default function POS() {
           </div>
         </Modal>
       )}
-      {customOpen && <Modal title="Quick add · custom price" onClose={() => setCustomOpen(false)}
+      {customOpen && <Modal title="Custom item" onClose={() => setCustomOpen(false)}
         footer={<><button className="btn btn-outline btn-secondary" type="button" onClick={() => setCustomOpen(false)}>Cancel</button>
           <button className="btn btn-primary" type="submit" form="custom-item-form">Add to order</button></>}>
         <form id="custom-item-form" onSubmit={addCustom}>

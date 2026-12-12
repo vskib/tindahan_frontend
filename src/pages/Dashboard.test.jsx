@@ -15,6 +15,8 @@ describe('Dashboard charts', () => {
     apiMock.mockImplementation((path) => {
       if (path === '/api/dashboard') return Promise.resolve({ data: {
         today_total_centavos: 2500,
+        today_estimated_gross_profit_centavos: 800,
+        today_uncosted_sales_centavos: 500,
         today_transactions: 1,
         active_products: 4,
         low_stock_count: 2,
@@ -34,8 +36,8 @@ describe('Dashboard charts', () => {
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
 
     expect(await screen.findByText('Daily sales summary')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /daily total sales for the previous seven days/i })).toBeInTheDocument();
-    expect(screen.getByText('Inventory status')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /daily total sales for the last seven days/i })).toBeInTheDocument();
+    expect(screen.getByText('Profit: ₱5.00 in sales is not included because those items have no recorded cost.')).toBeInTheDocument();
     expect(screen.getByText('In stock')).toBeInTheDocument();
     expect(screen.getByText('Out of stock')).toBeInTheDocument();
     expect(screen.getByText('Best-selling products')).toBeInTheDocument();
@@ -46,10 +48,10 @@ describe('Dashboard charts', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Weekly' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Weekly' })).toHaveAttribute('aria-pressed', 'true'));
-    expect(screen.getByText('Sales revenue · previous 12 weeks')).toBeInTheDocument();
+    expect(screen.getByText('Total sales, previous 12 weeks')).toBeInTheDocument();
   });
 
-  it('uses semantic KPI colors and offers a sale action when charts are empty', async () => {
+  it('offers a sale action when charts are empty', async () => {
     apiMock.mockImplementation((path) => {
       if (path === '/api/dashboard') return Promise.resolve({ data: {
         today_total_centavos: 0,
@@ -68,12 +70,8 @@ describe('Dashboard charts', () => {
     });
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
 
-    const badgeColor = (label) => screen.getByText(label).parentElement.querySelector('.badge').style.backgroundColor;
     await screen.findByText('Daily sales summary');
-    expect(badgeColor('Total products')).toBe('rgb(21, 128, 61)');
-    expect(badgeColor('Low stock warning')).toBe('rgb(217, 119, 6)');
-    expect(badgeColor('Out-of-stock products')).toBe('rgb(225, 29, 72)');
-    expect(badgeColor('Sales today')).toBe('rgb(21, 128, 61)');
+    expect(screen.queryByText(/is not included/)).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /start selling/i })).toHaveLength(2);
   });
 });

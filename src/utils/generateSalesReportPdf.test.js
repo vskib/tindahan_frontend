@@ -44,7 +44,8 @@ describe('generateSalesReportPdf', () => {
       grossRevenue: 16500,
       costOfGoods: 11000,
       netProfit: 5200,
-      profitComplete: true,
+      isOwner: true,
+      profitNote: '₱50.00 in sales is not included because those items have no recorded cost.',
       topProducts: [{ product_id: 'p1', product_name: 'Pandesal', qty_sold: 5, total_centavos: 2500 }],
       lowStock: [{ name: 'Gatas', stock_qty: 2, low_stock_threshold: 5 }],
     });
@@ -53,9 +54,11 @@ describe('generateSalesReportPdf', () => {
     const text = pdfState.textCalls.join('\n');
     expect(doc.save).toHaveBeenCalledWith('TindaFlow-Sales-Report.pdf');
     expect(text).toContain('TindaFlow Test Store');
-    expect(text).toContain('Utang payments collected (Hulog)');
+    expect(text).toContain('Utang payments collected');
     expect(text).toContain('Expected ending cash');
     expect(text).toContain('Net profit');
+    expect(text).toContain('PHP 50.00 in sales is not included');
+    expect(text).not.toContain('₱');
     expect(text).toContain('Pandesal');
     expect(text).toContain('Gatas');
   });

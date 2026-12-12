@@ -4,6 +4,7 @@ import { api } from '../lib/api.js';
 import { useDebounced, useFetch } from '../lib/hooks.js';
 import { REASONS, formatDateTime } from '../lib/format.js';
 import { pesos } from '../lib/money.js';
+import ScannerStatus from '../components/ScannerStatus.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { Empty, ErrorAlert, Loading, Spin } from '../components/Ui.jsx';
@@ -151,44 +152,35 @@ function StockTab() {
   useHidBarcodeScanner({ onScan: onBarcodeScan });
   return (
     <>
-      <div className="inventory-kpis" aria-label="Inventory summary">
-        <div className="inventory-kpi"><div className="inventory-kpi-label">Total products</div><div className="inventory-kpi-value">{list.data?.total ?? '—'}</div></div>
-        <div className="inventory-kpi"><div className="inventory-kpi-label">Low stock warning</div><div className="inventory-kpi-value">{low.data?.total ?? '—'}</div></div>
-      </div>
       <div className="card mb-3 border border-base-300 bg-base-100 shadow-sm">
-        <div className="flex items-center gap-2 border-b border-base-300 bg-base-100 px-4 py-3"><TriangleAlert className="size-4 text-warning" aria-hidden="true" /><strong>Low stock</strong> {low.data && <span className="badge badge-warning ms-1">{low.data.total}</span>}</div>
+        <div className="flex items-center gap-2 border-b border-base-300 bg-base-100 px-4 py-3"><TriangleAlert className="size-4 text-warning" aria-hidden="true" /><strong>Low or out of stock</strong> {low.data && <span className="badge badge-warning ms-1">{low.data.total}</span>}</div>
         <div className="card-body">
           <ErrorAlert error={low.error} onRetry={low.reload} />
           {low.data && low.data.data.length === 0 && <span className="text-success">All products are sufficiently stocked.</span>}
           <div className="flex flex-wrap gap-2">
-            {low.data?.data.map((p) => <button key={p.id} className="btn btn-sm btn-outline btn-warning text-base-content" onClick={() => setAdjusting(p)}>{p.name}: <strong>{p.stock_qty}</strong> left</button>)}
+            {low.data?.data.map((p) => <button key={p.id} className="btn btn-sm btn-outline btn-warning h-auto max-w-full py-1.5 text-left text-base-content" onClick={() => setAdjusting(p)}><span>{p.name}: <strong>{p.stock_qty === 0 ? 'out' : `${p.stock_qty} left`}</strong></span></button>)}
           </div>
         </div>
       </div>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-sm text-base-content/60">Barcode scanner</span>
-        <span className={`badge ${
-          scannerStatus.kind === 'success' ? 'badge-success'
-            : scannerStatus.kind === 'not-found' ? 'badge-warning'
-              : scannerStatus.kind === 'processing' ? 'badge-info'
-                : 'badge-neutral'
-        }`} role="status" aria-live="polite">{scannerStatus.text}</span>
+        <span className="text-sm text-base-content/70">Search, or scan a barcode to open a product.</span>
+        <ScannerStatus status={scannerStatus} />
       </div>
       <input className="input input-bordered w-full mb-3" placeholder="Search products to adjust…" aria-label="Search products" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
       <ErrorAlert error={list.error} onRetry={list.reload} />
       <div className="card border border-base-300 bg-base-100 shadow-sm"><div className="inventory-table-scroll overflow-x-auto">
-        <table className="table mb-0"><thead><tr><th>Product</th><th>SKU / Barcode</th><th>Category</th><th className="text-right">In stock</th><th className="text-right">Alert at</th><th className="text-right">Cost</th><th className="text-right">Sale price</th><th className="text-right">Actions</th></tr></thead>
+        <table className="table stack-table mb-0"><thead><tr><th>Product</th><th>Barcode</th><th>Category</th><th className="text-right">In stock</th><th className="text-right">Alert at</th><th className="text-right">Cost</th><th className="text-right">Sale price</th><th className="text-right">Actions</th></tr></thead>
           <tbody>{rows.map((p) => (
-            <tr key={p.id}><td className="font-semibold">{p.name}</td><td className="tabular-nums text-sm text-base-content/65">{p.barcode ?? '—'}</td><td>{p.category || '—'}</td>
-              <td className="money">{p.stock_qty} {p.stock_qty === 0
+            <tr key={p.id}><td className="stack-title font-semibold">{p.name}</td><td data-label="Barcode" className="tabular-nums">{p.barcode ?? '—'}</td><td data-label="Category">{p.category || '—'}</td>
+              <td data-label="In stock" className="money">{p.stock_qty} {p.stock_qty === 0
                 ? <span className="badge inventory-status-out ms-1">Out</span>
                 : p.stock_qty <= p.low_stock_threshold
                   ? <span className="badge inventory-status-low ms-1">Low</span>
                   : <span className="badge inventory-status-in ms-1">In stock</span>}</td>
-              <td className="money">{p.low_stock_threshold}</td>
-              <td className="money">{p.cost_centavos == null ? '—' : pesos(p.cost_centavos)}</td>
-              <td className="money">{pesos(p.price_centavos)}</td>
-              <td className="text-right whitespace-nowrap">
+              <td data-label="Alert at" className="money">{p.low_stock_threshold}</td>
+              <td data-label="Cost" className="money">{p.cost_centavos == null ? '—' : pesos(p.cost_centavos)}</td>
+              <td data-label="Sale price" className="money">{pesos(p.price_centavos)}</td>
+              <td className="stack-actions text-right whitespace-nowrap">
                 <button className="btn btn-sm btn-outline btn-primary me-1" onClick={() => setAdjusting({ ...p, count: true })}>Count stock</button>
                 <button className="btn btn-sm btn-outline btn-secondary me-1" onClick={() => setUnpacking(p)}>Unpack</button>
                 <button className="btn btn-sm btn-primary" onClick={() => setAdjusting(p)}>Add / adjust stock</button>
@@ -211,11 +203,11 @@ function HistoryTab() {
     <>
       <ErrorAlert error={list.error} onRetry={list.reload} />
       <div className="card border border-base-300 bg-base-100 shadow-sm"><div className="inventory-table-scroll overflow-x-auto">
-        <table className="table table-xs mb-0"><thead><tr><th>Date</th><th>Product</th><th className="text-right">Change</th><th className="text-right">Stock after</th><th>Reason</th><th>Note</th><th>By</th></tr></thead>
+        <table className="table stack-table mb-0"><thead><tr><th>Date</th><th>Product</th><th className="text-right">Change</th><th className="text-right">Stock after</th><th>Reason</th><th>Note</th><th>By</th></tr></thead>
           <tbody>{rows.map((m) => (
-            <tr key={m.id}><td className="whitespace-nowrap">{formatDateTime(m.created_at)}</td><td>{m.product?.name}</td>
-              <td className={`money font-semibold ${m.delta > 0 ? 'text-success' : 'text-error'}`}>{m.delta > 0 ? '+' : ''}{m.delta}</td>
-              <td className="money">{m.qty_after}</td><td>{REASONS[m.reason] ?? m.reason}</td><td>{m.note ?? ''}</td><td>{m.user?.full_name}</td></tr>))}</tbody></table></div>
+            <tr key={m.id}><td data-label="Date" className="whitespace-nowrap">{formatDateTime(m.created_at)}</td><td data-label="Product">{m.product?.name}</td>
+              <td data-label="Change" className={`money font-semibold ${m.delta > 0 ? 'text-success' : 'text-error'}`}>{m.delta > 0 ? '+' : ''}{m.delta}</td>
+              <td data-label="Stock after" className="money">{m.qty_after}</td><td data-label="Reason">{REASONS[m.reason] ?? m.reason}</td><td data-label="Note">{m.note || '—'}</td><td data-label="By">{m.user?.full_name}</td></tr>))}</tbody></table></div>
         {list.loading && !list.data && <Loading variant="table" />}
         {list.data && rows.length === 0 && <Empty>No stock movements yet.</Empty>}
         <div className="border-t border-base-300 px-4 py-3"><Pagination page={page} pageSize={pageSize} total={list.data?.total ?? 0} onPage={setPage} /></div></div>
@@ -227,7 +219,7 @@ export default function Inventory() {
   const [tab, setTab] = useState('stock');
   return (
     <>
-      <div className="inventory-heading"><h1>Inventory</h1><p>Keep stock counts accurate and review every movement.</p></div>
+      <h1 className="page-title mb-3">Inventory</h1>
       <div className="tabs tabs-border mb-3" role="tablist">
         <button className={`tab ${tab === 'stock' ? 'tab-active' : ''}`} role="tab" aria-selected={tab === 'stock'} onClick={() => setTab('stock')}>Stock levels</button>
         <button className={`tab ${tab === 'history' ? 'tab-active' : ''}`} role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>Movement history</button>

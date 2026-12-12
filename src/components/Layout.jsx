@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Boxes, ChartNoAxesCombined, CircleUserRound, Ellipsis, LayoutDashboard, Package, ShoppingCart, Store, WalletCards } from 'lucide-react';
+import { Banknote, Boxes, ChartNoAxesCombined, CircleUserRound, Ellipsis, LayoutDashboard, Package, ShoppingCart, Store, WalletCards } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 export const navItemsFor = (role) => {
@@ -12,6 +12,7 @@ export const navItemsFor = (role) => {
     { to: '/products', label: 'Products', shortLabel: 'Products', icon: 'products' },
     ...(owner ? [{ to: '/inventory', label: 'Inventory', shortLabel: 'Inventory', icon: 'inventory' }] : []),
     { to: '/sales', label: 'Sales history', shortLabel: 'Sales', icon: 'sales' },
+    { to: '/cash', label: owner ? 'Cash and expenses' : 'Cash drawer', shortLabel: 'Cash', icon: 'cash' },
     { to: '/account', label: 'My account', shortLabel: 'Account', icon: 'account' },
   ];
 };
@@ -23,6 +24,7 @@ const navIcons = {
   products: Package,
   inventory: Boxes,
   sales: ChartNoAxesCombined,
+  cash: Banknote,
   account: CircleUserRound,
 };
 
@@ -73,10 +75,9 @@ export default function Layout() {
         </div>
       </header>
       <aside className="app-sidebar hidden flex-col border-r border-base-300 bg-base-100 p-3 xl:sticky xl:top-0 xl:row-start-2 xl:flex xl:h-screen">
-        <div className="mb-2 px-3 pt-2 text-[11px] font-bold tracking-widest text-base-content/50">WORKSPACE</div>
         <nav className="grid gap-1" aria-label="Main navigation">
           {sidebarNavItems.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `app-nav-link flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition hover:bg-base-200${isActive ? ' bg-primary/10 font-semibold text-primary' : ' text-base-content/70'}`}>
+            <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `app-nav-link${isActive ? ' font-semibold' : ''}`}>
               <NavIcon name={item.icon} />
               <span>{item.label}</span>
             </NavLink>
@@ -110,7 +111,7 @@ export default function Layout() {
       <nav className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-base-300 bg-base-100/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] backdrop-blur xl:hidden" aria-label="Main navigation">
         <div className="mx-auto flex max-w-3xl items-stretch justify-around">
           {primaryItems.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end} aria-label={item.label} className={({ isActive }) => `app-mobile-link flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-medium leading-tight transition${isActive ? ' text-primary' : ' text-base-content/65 hover:text-base-content'}`}>
+            <NavLink key={item.to} to={item.to} end={item.end} aria-label={item.label} className={({ isActive }) => `app-mobile-link flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-medium leading-tight transition${isActive ? ' text-primary' : ' text-base-content/65 hover:text-base-content'}`}>
               {({ isActive }) => (
                 <>
                   <NavIcon name={item.icon} />
@@ -119,7 +120,7 @@ export default function Layout() {
               )}
             </NavLink>
           ))}
-          <button type="button" className={`app-mobile-link flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-medium leading-tight transition ${moreOpen || moreActive ? 'text-primary' : 'text-base-content/65'}`} aria-label="More navigation" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
+          <button type="button" className={`app-mobile-link flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-medium leading-tight transition ${moreOpen || moreActive ? 'text-primary' : 'text-base-content/65'}`} aria-label="More navigation" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
             <Ellipsis className="size-5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
             <span className={moreOpen || moreActive ? 'font-bold' : ''}>More</span>
           </button>

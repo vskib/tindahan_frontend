@@ -3,8 +3,10 @@ import { Package, Plus, Search, Tags } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useDebounced, useFetch } from '../lib/hooks.js';
+import { categoryColor } from '../lib/categoryColor.js';
 import { pesos, parsePesos, centavosToInput } from '../lib/money.js';
 import { MAX_PRODUCT_IMAGE_SIZE, PRODUCT_IMAGE_TYPES, productImageUrl, removeProductImage, uploadProductImage } from '../lib/productImages.js';
+import ScannerStatus from '../components/ScannerStatus.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { Empty, ErrorAlert, FieldError, Loading, Spin } from '../components/Ui.jsx';
@@ -264,7 +266,7 @@ export default function Products() {
   return (
     <>
       <div className="products-heading">
-        <div><h1>Products</h1><p>Manage your catalog, pricing, and product availability.</p></div>
+        <h1 className="page-title">Products</h1>
         {isOwner && <div className="flex gap-2">
           <button className="btn btn-outline" onClick={() => { setCategoryError(null); setCategoryModal(true); }}><Tags className="size-4" aria-hidden="true" />Manage categories</button>
           <button className="btn btn-primary" onClick={() => { setScannerBarcode(''); setScannerStatus({ kind: 'ready', text: 'Ready' }); setEditing('new'); }}><Plus className="size-4" aria-hidden="true" />Add product</button>
@@ -278,41 +280,36 @@ export default function Products() {
           ))}
         </div>}
         <div className="products-filter-row">
-          <label className="products-search">
+          <label className="search-field">
             <Search className="size-4" aria-hidden="true" />
             <input placeholder="Search products" aria-label="Search products by name, barcode, or category" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
           </label>
           <select className="select select-bordered" aria-label="Filter by category" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
           <option value="">All categories</option>{categoryOptions.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select>
-          <span className={`badge h-12 ${
-            scannerStatus.kind === 'success' ? 'badge-success'
-              : scannerStatus.kind === 'not-found' ? 'badge-warning'
-                : scannerStatus.kind === 'processing' ? 'badge-info'
-                  : 'badge-neutral'
-          }`} role="status" aria-live="polite">{scannerStatus.text}</span>
+          <ScannerStatus status={scannerStatus} />
         </div>
       </div>
       <ErrorAlert error={list.error} onRetry={list.reload} />
       <div className="products-table-panel">
         <div className="products-table-meta"><span>{q ? `Search results for “${q}”` : status === 'archived' ? 'Archived products' : status === 'all' ? 'All products' : 'Active products'}</span><span>{list.data ? `${rows.length ? (page - 1) * pageSize + 1 : 0}–${Math.min(page * pageSize, list.data.total)} of ${list.data.total}` : 'Loading products'}</span></div>
         <div className="overflow-x-auto">
-          <table className="table products-table mb-0">
+          <table className="table stack-table products-table mb-0">
             <thead><tr><th>Product</th><th>Category</th><th>Barcode / SKU</th><th>Sale type</th><th className="text-right">Sale price</th>{isOwner && <th className="text-right">Cost</th>}<th className="text-right">In stock</th>{isOwner && <th>Status</th>}{isOwner && <th />}</tr></thead>
             <tbody>
               {rows.map((p) => (
                 <tr key={p.id} className={p.is_active ? '' : 'text-base-content/50'}>
-                  <td><div className="flex items-center gap-2">
-                    <span className="products-thumb">{p.image_path ? <img src={productImageUrl(p.image_path)} alt="" /> : <Package className="size-4" aria-hidden="true" />}</span>
+                  <td className="stack-title"><div className="flex items-center gap-2">
+                    <span className="products-thumb" style={{ '--pack': categoryColor(p.category) }}>{p.image_path ? <img src={productImageUrl(p.image_path)} alt="" /> : <Package className="size-4" aria-hidden="true" />}</span>
                     <span className="products-name">{p.name}</span>
-                  </div></td><td>{p.category || '—'}</td><td>{p.barcode ?? '—'}</td>
-                  <td>{p.sale_mode === 'bundle' ? 'Bundle' : 'Individual'}</td>
-                  <td className="money">{p.sale_mode === 'bundle'
+                  </div></td><td data-label="Category">{p.category || '—'}</td><td data-label="Barcode">{p.barcode ?? '—'}</td>
+                  <td data-label="Sold as">{p.sale_mode === 'bundle' ? 'Bundle' : 'Individual'}</td>
+                  <td className="money" data-label="Sale price">{p.sale_mode === 'bundle'
                     ? `${p.pack_size} units at ${pesos(p.price_centavos)}`
                     : pesos(p.price_centavos)}</td>
-                  {isOwner && <td className="money">{p.cost_centavos != null ? pesos(p.cost_centavos) : '—'}</td>}
-                  <td className="money">{p.stock_qty} {p.is_active && p.stock_qty <= p.low_stock_threshold && <span className="badge badge-warning ms-1">{p.stock_qty === 0 ? 'Out' : 'Low'}</span>}</td>
-                  {isOwner && <td>{p.is_active ? <span className="badge badge-success">Active</span> : <span className="badge badge-neutral">Archived</span>}</td>}
-                  {isOwner && <td className="text-right whitespace-nowrap">
+                  {isOwner && <td className="money" data-label="Cost">{p.cost_centavos != null ? pesos(p.cost_centavos) : '—'}</td>}
+                  <td className="money" data-label="In stock">{p.stock_qty} {p.is_active && p.stock_qty <= p.low_stock_threshold && <span className={`badge ms-1 ${p.stock_qty === 0 ? 'inventory-status-out' : 'inventory-status-low'}`}>{p.stock_qty === 0 ? 'Out' : 'Low'}</span>}</td>
+                  {isOwner && <td data-label="Status">{p.is_active ? <span className="badge inventory-status-in">Active</span> : <span className="badge badge-neutral">Archived</span>}</td>}
+                  {isOwner && <td className="stack-actions text-right whitespace-nowrap">
                     <button className="btn btn-sm btn-outline btn-primary me-1" onClick={() => setEditing(p)}>Edit</button>
                     <button className="btn btn-sm btn-outline btn-secondary" onClick={() => { setActionError(null); setArchiving(p); }}>{p.is_active ? 'Archive' : 'Restore'}</button>
                   </td>}

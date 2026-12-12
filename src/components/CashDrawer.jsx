@@ -71,8 +71,8 @@ export default function CashDrawer() {
     <section className="card mb-4 border border-base-300 bg-base-100 shadow-sm" aria-label="Cash drawer">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-4 py-3">
         <div className="flex items-center gap-2"><Banknote className="size-5 text-success" aria-hidden="true" /><div>
-          <strong>Starting counter cash · Puhunan sa Kaha</strong>
-          <div className="text-xs text-base-content/60">Cash drawer for {today} · stored for the whole store</div>
+          <strong>Cash drawer today</strong>
+          <div className="text-xs text-base-content/60">Shared by everyone in the store</div>
         </div></div>
         <button type="button" className="btn btn-ghost btn-sm" aria-label="Refresh cash drawer" onClick={drawer.reload} disabled={drawer.loading}>
           <RefreshCw className="size-4" aria-hidden="true" />
@@ -95,7 +95,7 @@ export default function CashDrawer() {
               <div className="mt-2 space-y-1 text-xs text-base-content/60">
                 <div className="flex justify-between gap-2"><span>Opening cash</span><span className="tabular-nums">{pesos(data.opening_cash_centavos ?? 0)}</span></div>
                 <div className="flex justify-between gap-2"><span>Cash sales</span><span className="tabular-nums">{pesos(data.cash_sales_centavos ?? 0)}</span></div>
-                <div className="flex justify-between gap-2"><span>Cash Hulog</span><span className="tabular-nums">{pesos(data.hulog_cash_centavos ?? 0)}</span></div>
+                <div className="flex justify-between gap-2"><span>Utang payments in cash</span><span className="tabular-nums">{pesos(data.hulog_cash_centavos ?? 0)}</span></div>
                 <div className="flex justify-between gap-2"><span>Recorded expenses</span><span className="tabular-nums">−{pesos(data.cash_expenses_centavos ?? 0)}</span></div>
               </div>
             </div>

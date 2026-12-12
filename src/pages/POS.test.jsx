@@ -91,11 +91,6 @@ describe('POS product cards', () => {
       { data: { data: [product] }, loading: false, error: null, reload: vi.fn() },
       { data: { data: [] }, loading: false, error: null, reload: vi.fn() },
       { data: { data: [] }, loading: false, error: null, reload: vi.fn() },
-      { data: { data: {
-        opening_cash_centavos: 0, counted_cash_centavos: null, cash_sales_centavos: 0,
-        hulog_cash_centavos: 0, cash_expenses_centavos: 0, expected_cash_centavos: 0,
-        ewallet_sales_centavos: 0, utang_charged_centavos: 0,
-      } }, loading: false, error: null, reload: vi.fn() },
     ];
     useFetchMock.mockImplementation(() => fetchStates[(useFetchMock.mock.calls.length - 1) % fetchStates.length]);
 
@@ -107,16 +102,11 @@ describe('POS product cards', () => {
     expect(card).toHaveTextContent('₱40.00');
     expect(card).toHaveTextContent('3 in stock');
     expect(card).not.toHaveTextContent('SKU 123456789');
-    expect(card.querySelector('.pos-product-media')).toHaveClass('bg-transparent', 'border-0');
-    expect(card.querySelector('.pos-product-media .pos-product-image')).toHaveClass(
-      'w-full',
-      'h-full',
-      'p-1',
-      'object-contain',
-      'mix-blend-multiply',
-    );
-    expect(screen.getByRole('button', { name: /Add .* to favorites/ })).toHaveClass('absolute', 'right-3.5', 'top-3.5', 'z-10');
-    expect(document.querySelector('.pos-search-hint')).not.toBeInTheDocument();
+    expect(card.querySelector('.pos-product-image')).toHaveAttribute('src', expect.stringContaining('product-1.jpg'));
+    fireEvent.click(screen.getByRole('button', { name: /Add .* to favorites/ }));
+    expect(screen.getByRole('button', { name: /Remove .* from favorites/ })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(card);
+    expect(card).toHaveTextContent('1 in this order');
   });
 
   it('captures a HID scan and adds the matched product to the cart', async () => {
