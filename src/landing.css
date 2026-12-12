@@ -119,3 +119,15 @@
   .lp-hang .pos-product-details { padding: .5rem; }
   .lp-hang .price-tag { padding-right: .35rem; font-size: .9375rem; }
 }
+
+.lp-privacy { max-width: 42rem; padding-block: 2rem 4rem; }
+.lp-privacy h1 { margin-block: 1.75rem 1rem; font-size: clamp(1.875rem, 1.4rem + 2vw, 2.75rem); }
+.lp-privacy h2 { max-width: none; margin-top: 2.25rem; font-size: 1.375rem; }
+.lp-privacy section p { margin-top: .625rem; }
+.lp-privacy-contact { margin-top: 2.5rem; padding: 1.25rem; border-radius: .75rem; background: var(--leaf-tint); }
+.lp .lp-privacy-contact h2 { margin-top: 0; }
+.lp-privacy-contact a { display: inline-block; padding-block: .5rem; color: var(--leaf); font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
+.lp-privacy-date { margin-top: 1.5rem; color: var(--ink-soft); font-size: 1rem; }
+.lp-language { display: flex; gap: .5rem; }
+.lp-language button { min-height: 2.75rem; padding-inline: 1rem; border: 1px solid var(--line-strong); border-radius: .5rem; font-weight: 600; cursor: pointer; }
+.lp-language button[aria-pressed="true"] { border-color: var(--leaf); color: #fff; background: var(--leaf); }

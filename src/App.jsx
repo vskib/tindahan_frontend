@@ -6,6 +6,7 @@ import Layout from './components/Layout.jsx';
 import { AppSkeleton } from './components/Skeletons.jsx';
 import Landing from './pages/Landing.jsx';
 import Login from './pages/Login.jsx';
+import Privacy from './pages/Privacy.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import POS from './pages/POS.jsx';
 import Products from './pages/Products.jsx';
@@ -43,6 +44,7 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/privacy" element={<Privacy />} />
           {!DEMO && <Route path="/forgot-password" element={<ForgotPassword />} />}
           {!DEMO && <Route path="/reset-password" element={<ResetPassword />} />}
           <Route element={<RequireAuth />}>

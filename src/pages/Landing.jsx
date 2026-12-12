@@ -275,6 +275,7 @@ export default function Landing() {
             <SectionLink to="features">Features</SectionLink>
             <SectionLink to="how-it-works">How it works</SectionLink>
             <SectionLink to="guide">Gabay</SectionLink>
+            <Link to="/privacy">Privacy</Link>
             <Link to="/login">Mag-sign in</Link>
           </nav>
         </div>

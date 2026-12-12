@@ -6,6 +6,7 @@ import { useFetch } from '../lib/hooks.js';
 import { formatDateTime } from '../lib/format.js';
 import { centavosToInput, parsePesos, pesos } from '../lib/money.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import PrivacyReminder from '../components/PrivacyReminder.jsx';
 import UtangReminder from '../components/UtangReminder.jsx';
 import Modal from '../components/Modal.jsx';
 import { Empty, ErrorAlert, Spin } from '../components/Ui.jsx';
@@ -46,6 +47,7 @@ function CustomerModal({ customer, onClose, onSaved }) {
         <input id="utang-customer-nickname" className="input input-bordered mb-3 w-full" value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={160} />
         <label className="label-text mb-1 block font-medium" htmlFor="utang-credit-limit">Optional Utang limit (₱)</label>
         <input id="utang-credit-limit" className="input input-bordered w-full" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="No limit" />
+        {!customer && <PrivacyReminder />}
       </form>
     </Modal>
   );

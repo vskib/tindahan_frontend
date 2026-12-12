@@ -60,6 +60,7 @@ export default function Login() {
         <button className="btn btn-primary login-submit" disabled={busy}>{busy && <Spin />}Sign in</button>
       </form>
       <div className="login-form-footer">No account yet? Ask the store owner to add you.</div>
+      <Link className="login-privacy" to="/privacy">Privacy</Link>
     </AuthShell>
   );
 }

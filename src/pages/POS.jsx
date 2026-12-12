@@ -16,6 +16,7 @@ import { isOffline } from '../lib/connection.js';
 import { formatDay, todayYmd } from '../lib/format.js';
 import Receipt from '../components/Receipt.jsx';
 import Modal from '../components/Modal.jsx';
+import PrivacyReminder from '../components/PrivacyReminder.jsx';
 import BarcodeScanner, { useHidBarcodeScanner } from '../components/BarcodeScanner.jsx';
 import ScannerStatus from '../components/ScannerStatus.jsx';
 import { ErrorAlert, Empty, Spin } from '../components/Ui.jsx';
@@ -649,6 +650,7 @@ export default function POS() {
           <label className="label-text mb-1 block font-medium" htmlFor="pos-customer-limit">Utang limit (₱, optional)</label>
           <input id="pos-customer-limit" className="input input-bordered w-full" inputMode="decimal" value={newCustomerLimit}
             onChange={(e) => setNewCustomerLimit(e.target.value)} placeholder="No limit" />
+          <PrivacyReminder />
         </form>
       </Modal>}
       {scannerOpen && (
