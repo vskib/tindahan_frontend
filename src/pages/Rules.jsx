@@ -1,4 +1,4 @@
-import InfoPage from '../components/InfoPage.jsx';
+import InfoPage, { LAWS } from '../components/InfoPage.jsx';
 
 // For the people who sign in: the owner and the cashiers. Customers have their own page, Privacy.jsx.
 const text = {
@@ -15,7 +15,7 @@ const text = {
       ['Ang impormasyon ng mga customer', [
         'Huwag sabihin sa iba, i-post, o i-screenshot para ikalat ang pangalan at utang ng mga customer. Gamitin lang ito sa trabaho sa tindahan.',
         'Sabihin sa customer na ise-save ang pangalan at utang nila bago mo sila idagdag sa listahan.',
-        'Protektado sila ng Data Privacy Act of 2012 (Republic Act No. 10173). Maaaring may pananagutan sa batas ang gumamit nito sa mali.',
+        ['Protektado sila ng ', LAWS.privacy, '. Maaaring may pananagutan sa batas ang gumamit nito sa mali.'],
       ]],
       ['Pagbebenta at pagtatala', [
         'Itala nang tama ang bawat benta, utang, bayad, at perang inilabas o idinagdag sa kaha.',
@@ -35,7 +35,7 @@ const text = {
         'Puwedeng isara ng may-ari ang account ng cashier na hindi sumunod dito.',
       ]],
     ],
-    other: { to: '/privacy', label: 'Basahin ang Privacy para sa mga customer' },
+    other: { to: '/privacy', label: 'Basahin ang Privacy policy ng app' },
   },
   en: {
     title: 'User agreement for the app',
@@ -50,7 +50,7 @@ const text = {
       ['Information about customers', [
         'Do not tell others, post, or share screenshots of customers’ names and Utang. Use them only for work in the store.',
         'Tell the customer that their name and Utang will be saved before you add them to the list.',
-        'They are protected by the Data Privacy Act of 2012 (Republic Act No. 10173). Someone who misuses their information may have to answer for it under the law.',
+        ['They are protected by the ', LAWS.privacy, '. Someone who misuses their information may have to answer for it under the law.'],
       ]],
       ['Selling and recording', [
         'Record every sale, Utang, payment, and cash taken from or added to the drawer correctly.',
@@ -70,7 +70,7 @@ const text = {
         'The owner can turn off the account of a cashier who does not follow it.',
       ]],
     ],
-    other: { to: '/privacy', label: 'Read the Privacy page for customers' },
+    other: { to: '/privacy', label: 'Read the Privacy policy of the app' },
   },
 };
 

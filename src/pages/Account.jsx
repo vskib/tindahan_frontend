@@ -121,7 +121,7 @@ export default function Account() {
       {isOwner && <ChangePassword />}
       <p className="flex flex-wrap gap-x-6 text-sm">
         <Link className="link inline-flex min-h-11 items-center" to="/rules" state={{ from: '/account' }}>User agreement</Link>
-        <Link className="link inline-flex min-h-11 items-center" to="/privacy" state={{ from: '/account' }}>Privacy for customers</Link>
+        <Link className="link inline-flex min-h-11 items-center" to="/privacy" state={{ from: '/account' }}>Privacy policy</Link>
       </p>
     </div>
   );

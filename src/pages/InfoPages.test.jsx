@@ -3,8 +3,6 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-const owner = vi.hoisted(() => ({ OWNER_NAME: '', OWNER_PHONE: '' }));
-vi.mock('../lib/storeOwner.js', () => owner);
 import Privacy from './Privacy.jsx';
 import Rules from './Rules.jsx';
 
@@ -14,7 +12,7 @@ const open = (pathname, state) => {
 };
 
 it.each([
-  ['/privacy', 'Ano ang sine-save ng tindahan', 'What the store saves'],
+  ['/privacy', 'Ano ang sine-save ng app', 'What the app saves'],
   ['/rules', 'Ang account mo', 'Your account'],
 ])('%s can be read in Tagalog and English, with the same number of parts', async (path, tagalog, english) => {
   const { container } = open(path);
@@ -29,16 +27,17 @@ it.each([
 it('goes from one page to the other and still goes back to where it was opened', async () => {
   open('/rules', { from: '/login' });
   await userEvent.click(screen.getByRole('button', { name: 'English' }));
-  await userEvent.click(screen.getByRole('link', { name: /Read the Privacy page/ }));
-  expect(screen.getByRole('heading', { name: 'What the store saves' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('link', { name: /Read the Privacy policy/ }));
+  expect(screen.getByRole('heading', { name: 'What the app saves' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/login');
 });
 
-it('says to visit the store until a phone number is set', () => {
+it('links to the laws, and has no contact part', () => {
   const { unmount } = open('/privacy');
-  expect(screen.getByText('Pumunta sa tindahan at hanapin ang may-ari.')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Republic Act No. 10173/ })).toHaveAttribute('href', expect.stringContaining('ra_10173_2012'));
+  expect(screen.getByRole('link', { name: /Republic Act No. 10175/ })).toHaveAttribute('href', expect.stringContaining('ra_10175_2012'));
+  expect(screen.queryByText('May tanong ka?')).not.toBeInTheDocument();
   unmount();
-  owner.OWNER_PHONE = '0917 123 4567';
-  open('/privacy');
-  expect(screen.getByRole('link', { name: '0917 123 4567' })).toHaveAttribute('href', 'tel:09171234567');
+  open('/rules');
+  expect(screen.getByRole('link', { name: /Republic Act No. 10173/ })).toBeInTheDocument();
 });
