@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AuthShell from '../components/AuthShell.jsx';
 import { Spin } from '../components/Ui.jsx';
 import SendButtons from '../components/SendButtons.jsx';
 import { askOwnerText } from '../lib/cashierAccount.js';
+import { findCashier, knownCashiers } from '../lib/knownCashiers.js';
 import { authLink } from '../lib/authLink.js';
 import { noConnection, passwordProblem } from '../lib/messages.js';
 import { rememberedEmail } from '../lib/rememberLogin.js';
@@ -11,11 +12,44 @@ import { setRememberSession, supabase } from '../lib/supabase.js';
 
 const SIGN_IN = { to: '/login', label: 'Back to sign in' };
 
+/** Uses the cashier's own email: the one saved on this device is often the owner's. */
+function AskOwner({ found }) {
+  const [cashiers] = useState(knownCashiers);
+  const [chosen, setChosen] = useState(found ?? (cashiers.length === 1 ? cashiers[0] : null));
+  const [other, setOther] = useState(cashiers.length === 0);
+  const [typed, setTyped] = useState('');
+  const text = chosen ? askOwnerText(chosen.email, chosen.full_name.trim().split(/\s+/)[0]) : askOwnerText(typed);
+  return (
+    <div className="login-form">
+      {cashiers.length > 0 && <div>
+        <p className="mb-2 font-medium" id="which-cashier">Your name</p>
+        <div className="filter-pills" role="group" aria-labelledby="which-cashier">
+          {cashiers.map((cashier) => <button key={cashier.id} type="button" aria-pressed={chosen?.id === cashier.id} onClick={() => { setChosen(cashier); setOther(false); }}>{cashier.full_name}</button>)}
+          <button type="button" aria-pressed={other} onClick={() => { setChosen(null); setOther(true); }}>Not listed</button>
+        </div>
+      </div>}
+      {other && <div className="login-field">
+        <label htmlFor="cashier-email">Your cashier email</label>
+        <input id="cashier-email" type="email" className="input input-bordered w-full" autoComplete="off" aria-describedby="cashier-email-hint" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <p id="cashier-email-hint" className="text-sm text-base-content/70">The one you sign in with. Leave it empty if you forgot it.</p>
+      </div>}
+      {(chosen || other) && <>
+        <p>Talk to the owner, or send them this message. They will make a new password for you in a minute.</p>
+        <p className="message-preview">{text}</p>
+        <SendButtons text={text} hint="Send it in Messenger, Viber or a text." />
+      </>}
+    </div>
+  );
+}
+
 export function ForgotPassword() {
-  const [email, setEmail] = useState(rememberedEmail);
+  const { state } = useLocation();
+  const [lastEmail] = useState(() => state?.email?.trim() || rememberedEmail());   // typed on the sign-in page, or saved here
+  const [found] = useState(() => findCashier(lastEmail));
+  const [email, setEmail] = useState(found ? '' : lastEmail);
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState('');
-  const [isCashier, setIsCashier] = useState(false);
+  const [isCashier, setIsCashier] = useState(Boolean(found));
   const [error, setError] = useState(null);
   const submit = async (e) => {
     e.preventDefault();
@@ -33,11 +67,7 @@ export function ForgotPassword() {
         <button key={label} type="button" aria-pressed={isCashier === value} onClick={() => { setIsCashier(value); setError(null); }}>{label}</button>))}</div>
       {error && <div className="alert alert-error login-alert" role="alert">{error}</div>}
       {isCashier ? (
-        <div className="login-form">
-          <p>Talk to the owner, or send them this message. They will make a new password for you in a minute.</p>
-          <p className="message-preview">{askOwnerText(email)}</p>
-          <SendButtons text={askOwnerText(email)} hint="Send it in Messenger, Viber or a text." />
-        </div>
+        <AskOwner found={found} />
       ) : sentTo ? (
         <div className="login-form" role="status">
           <p>If <strong>{sentTo}</strong> has an account, a link is on its way. Open it on this device. It can take a few minutes; check the spam folder too.</p>

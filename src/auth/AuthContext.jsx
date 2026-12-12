@@ -4,6 +4,7 @@ import { api, setUnauthorizedHandler } from '../lib/api.js';
 import { checkConnection, isOffline, subscribeConnection } from '../lib/connection.js';
 import { noConnection, SIGN_IN_NEEDS_INTERNET } from '../lib/messages.js';
 import { clearOfflineCatalog } from '../lib/offlineCatalog.js';
+import { saveCashier, saveStaff } from '../lib/knownCashiers.js';
 
 const Ctx = createContext(null);
 export const useAuth = () => useContext(Ctx);
@@ -17,6 +18,12 @@ const savedProfile = (userId) => {
 };
 const saveProfile = (profile) => { try { window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch { /* only needed offline */ } };
 const forgetStore = () => { window.localStorage.removeItem(PROFILE_KEY); clearOfflineCatalog(); };
+
+/** Lets Forgot password on this device fill in the cashier's own email. Never holds up or breaks signing in. */
+const rememberCashiers = (profile, email) => {
+  if (profile.role === 'cashier') saveCashier(profile, email);
+  else if (profile.role === 'owner') api('/api/users').then(({ data }) => saveStaff(data)).catch(() => { /* tried again next time */ });
+};
 
 export function AuthProvider({ children }) {
   // status: loading | anon | ready | error
@@ -45,6 +52,7 @@ export function AuthProvider({ children }) {
       unconfirmedRef.current = false;
       saveProfile(data);
       setState({ status: 'ready', profile: data, email: session.user.email, message: null });
+      rememberCashiers(data, session.user.email);
     } catch (e) {
       if (revision !== authRevisionRef.current) return;
       if (e.status === 401 || e.status === 403) {          // no profile / disabled / expired

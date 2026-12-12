@@ -109,11 +109,11 @@ export default function Account() {
               <li>Manage customer Utang balances and record payments</li>
             </ul>
           </div>
-          <p className="mb-0 text-sm text-base-content/60 sm:col-span-2">Owners and cashiers can change their own passwords and sign out.</p>
+          <p className="mb-0 text-sm text-base-content/60 sm:col-span-2">{isOwner ? 'Only you can change passwords, including your cashiers’.' : 'Need a new password? Ask the store owner.'}</p>
         </div>
       </section>
       <PinCard isOwner={isOwner} />
-      <ChangePassword />
+      {isOwner && <ChangePassword />}
     </div>
   );
 }

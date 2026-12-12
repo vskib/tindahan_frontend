@@ -25,6 +25,7 @@ describe('Account permissions', () => {
     expect(screen.getByText('View all sales and store reports')).toBeInTheDocument();
     expect(screen.getByText('Your role')).toBeInTheDocument();
     expect(screen.getByText('Manage cashiers')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change password' })).toBeInTheDocument();
   });
 
   it('explains cashier access without showing owner staff controls', () => {
@@ -34,5 +35,7 @@ describe('Account permissions', () => {
     expect(screen.getByText(/^View your own sales history/)).toBeInTheDocument();
     expect(screen.getByText('Your role')).toBeInTheDocument();
     expect(screen.queryByText('Manage cashiers')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change password' })).not.toBeInTheDocument();
+    expect(screen.getByText('Need a new password? Ask the store owner.')).toBeInTheDocument();
   });
 });

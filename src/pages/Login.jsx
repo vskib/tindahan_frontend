@@ -55,7 +55,7 @@ export default function Login() {
           <input type="checkbox" className="checkbox checkbox-sm" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
           <span>Remember me on this device</span>
         </label>
-        <Link to="/forgot-password">Forgot password?</Link></div>
+        <Link to="/forgot-password" state={{ email }}>Forgot password?</Link></div>
         {rememberMe && <p className="login-remember-note">You will stay signed in here. If your browser asks to save the password, choose Save. Use this only on your own device.</p>}
         <button className="btn btn-primary login-submit" disabled={busy}>{busy && <Spin />}Sign in</button>
       </form>

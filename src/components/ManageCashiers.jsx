@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { UserPlus } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { api } from '../lib/api.js';
 import { easyPassword, newPasswordText, ownerInboxEmail } from '../lib/cashierAccount.js';
 import { useFetch } from '../lib/hooks.js';
+import { saveStaff } from '../lib/knownCashiers.js';
 import Modal from './Modal.jsx';
 import SendButtons from './SendButtons.jsx';
 import { SkeletonRows } from './Skeletons.jsx';
@@ -147,6 +148,7 @@ function ManageCashier({ user, onClose, onChanged, onPassword }) {
 
 export default function ManageCashiers() {
   const users = useFetch(() => api('/api/users'), []);
+  useEffect(() => { if (users.data) saveStaff(users.data.data); }, [users.data]);
   const [adding, setAdding] = useState(false);
   const [managingId, setManagingId] = useState(null);
   const [toSend, setToSend] = useState(null);   // { title, full_name, email, password }
