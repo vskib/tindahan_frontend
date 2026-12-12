@@ -23,7 +23,7 @@ function RefusedSales({ sales, onClose, cashierId }) {
       footer={<><button className="btn btn-outline" onClick={onClose}>Close</button>
         <button className="btn btn-primary" onClick={retry} disabled={busy || sales.length === 0}>{busy && <Spin />}Try uploading again</button></>}>
       {sales.length === 0 ? <p>All done. Nothing is waiting here.</p> : <>
-        <p className="mb-3">These sales were made without internet and the server did not accept them. They are still safe on this device.</p>
+        <p className="mb-3">These sales were made without internet and could not be added to your records. They are still safe on this device. The reason is shown under each one.</p>
         <ul className="divide-y divide-base-300">{sales.map((sale) => (
           <li key={sale.key} className="py-3">
             <div className="flex items-baseline justify-between gap-3"><span>{formatDateTime(sale.sold_at)}</span><strong className="money">{pesos(sale.receipt.total_centavos)}</strong></div>

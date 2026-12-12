@@ -96,7 +96,7 @@ export default function POS() {
   const [phase, setPhase] = useState(restoredAttempt ? 'unknown' : 'idle');
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState(restoredAttempt
-    ? { kind: 'warning', text: 'An unfinished checkout was restored. Check whether it was saved before starting a new sale.' }
+    ? { kind: 'warning', text: 'Your last sale was not finished. Press “Check sale status” to see if it was saved.' }
     : null);
   const [receipt, setReceipt] = useState(null);
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -186,7 +186,7 @@ export default function POS() {
     event.preventDefault();
     const amount = parsePesos(customAmount);
     if (!customName.trim() || amount === null || amount < 1) {
-      setMessage({ kind: 'warning', text: 'Enter an item name and a valid price.' });
+      setMessage({ kind: 'warning', text: 'Enter the item name and its price, such as 12 or 12.50.' });
       return;
     }
     setCart((current) => addCustomItem(current, customName.trim(), amount));
@@ -196,7 +196,7 @@ export default function POS() {
     event.preventDefault();
     const creditLimit = newCustomerLimit.trim() ? parsePesos(newCustomerLimit) : null;
     if (!newCustomerName.trim() || (newCustomerLimit.trim() && (creditLimit === null || creditLimit < 0))) {
-      setNewCustomerError('Enter the customer name and a valid optional Utang limit.');
+      setNewCustomerError('Enter the customer’s name. For the Utang limit, enter an amount such as 500, or leave it empty.');
       return;
     }
     setNewCustomerBusy(true); setNewCustomerError(null);
@@ -358,9 +358,9 @@ export default function POS() {
     try {
       const r = await api(`/api/checkout/${attempt.current.key}`);
       if (r.committed) { saveFastItems(attempt.current.cart); clearAttempt(); setReceipt(r.receipt); setPhase('done'); products.reload(); window.dispatchEvent(new Event('cash-drawer-update')); }
-      else setMessage({ kind: 'warning', text: 'This sale was NOT saved. It is safe to retry the same sale.' });
+      else setMessage({ kind: 'warning', text: 'This sale was not saved. Press “Retry the same sale” to save it.' });
     } catch (e) {
-      setMessage({ kind: 'danger', text: `Still unable to confirm: ${e.message}` });
+      setMessage({ kind: 'danger', text: `We still do not know if the sale was saved. ${e.message}` });
     } finally { setChecking(false); }
   }
 
@@ -523,7 +523,7 @@ export default function POS() {
                 <label className="label-text mb-1 block font-medium" htmlFor="cash">Cash received (₱)</label>
                 <input id="cash" className={`input input-bordered input-lg w-full ${cashText && cash === null ? 'input-error' : ''}`} inputMode="decimal" placeholder="0.00"
                   value={cashText} disabled={locked} onChange={(e) => setCashText(e.target.value)} />
-                {cashText && cash === null && <div className="text-sm text-error">Enter a valid amount, such as 100 or 100.50.</div>}
+                {cashText && cash === null && <div className="text-sm text-error">Enter an amount, such as 100 or 100.50.</div>}
                 <div className="my-2 grid grid-cols-6 gap-1">
                   <button className="btn btn-sm btn-outline btn-secondary px-0" disabled={locked || total === 0} onClick={() => setCashText(centavosToInput(total))}>Exact</button>
                   {QUICK_CASH.map((c) => <button key={c} className="btn btn-sm btn-outline btn-secondary px-0" disabled={locked} onClick={() => setCashText(centavosToInput(c))}>{pesos(c).replace('.00', '')}</button>)}
@@ -558,8 +558,8 @@ export default function POS() {
 
               {phase === 'unknown' && (
                 <div className="alert alert-warning mt-2 mb-0" role="alert">
-                  <strong>Could not confirm whether this sale was saved.</strong>
-                  <div className="text-sm my-1">Do not start a new sale yet. Check whether this one was saved.</div>
+                  <strong>We are not sure if this sale was saved.</strong>
+                  <div className="text-sm my-1">Please check it first before you start a new sale. It will never be saved twice.</div>
                   <div className="flex gap-2 flex-wrap">
                     <button className="btn btn-sm btn-neutral" onClick={checkStatus} disabled={checking}>{checking && <Spin />}Check sale status</button>
                     <button className="btn btn-sm btn-outline btn-neutral" onClick={submit} disabled={checking}>Retry the same sale</button>

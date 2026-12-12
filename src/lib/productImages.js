@@ -14,7 +14,7 @@ export async function uploadProductImage(file) {
   if (!extension || file.size > MAX_PRODUCT_IMAGE_SIZE) {
     throw new Error('Choose a JPG, PNG, or WebP image up to 5 MB.');
   }
-  if (!supabase) throw new Error('Image storage is unavailable. Check the Supabase configuration.');
+  if (!supabase) throw new Error('Photos cannot be saved right now. Save the product without a photo.');
 
   const path = `products/${crypto.randomUUID()}.${extension}`;
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
@@ -22,12 +22,12 @@ export async function uploadProductImage(file) {
     contentType: file.type,
     upsert: false,
   });
-  if (error) throw new Error(`Image upload failed: ${error.message}`);
+  if (error) throw new Error('The photo was not uploaded. Check your internet and try again, or save the product without a photo.');
   return path;
 }
 
 export async function removeProductImage(path) {
   if (!path || !supabase) return;
   const { error } = await supabase.storage.from(BUCKET).remove([path]);
-  if (error) throw new Error(`Uploaded image could not be removed: ${error.message}`);
+  if (error) console.warn('An unused product photo was left in storage.', error);   // nothing the owner can do about it
 }

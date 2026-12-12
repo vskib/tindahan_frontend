@@ -3,11 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import AuthShell from '../components/AuthShell.jsx';
 import { Spin } from '../components/Ui.jsx';
 import { authLink } from '../lib/authLink.js';
+import { noConnection, passwordProblem } from '../lib/messages.js';
 import { rememberedEmail } from '../lib/rememberLogin.js';
 import { setRememberSession, supabase } from '../lib/supabase.js';
 
 const SIGN_IN = { to: '/login', label: 'Back to sign in' };
-const NO_INTERNET = 'Unable to reach the server. Check your internet connection and try again.';
 
 export function ForgotPassword() {
   const [email, setEmail] = useState(rememberedEmail);
@@ -21,7 +21,7 @@ export function ForgotPassword() {
     const { error: failure } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/` });
     setBusy(false);
     if (!failure) setSentTo(email.trim());
-    else if (failure.name === 'AuthRetryableFetchError') setError(NO_INTERNET);
+    else if (failure.name === 'AuthRetryableFetchError') setError(noConnection());
     else setError(failure.status === 429 ? 'Please wait a few minutes before asking for another link.' : 'The email could not be sent. Check the address and try again.');
   };
   return (
@@ -72,7 +72,7 @@ export function ResetPassword() {
     setBusy(true); setError(null);
     const { error: failure } = await supabase.auth.updateUser({ password });
     if (!failure) { navigate('/', { replace: true }); return; }
-    setError(failure.name === 'AuthRetryableFetchError' ? NO_INTERNET : failure.message);
+    setError(passwordProblem(failure));
     setBusy(false);
   };
   if (ready === false) return (

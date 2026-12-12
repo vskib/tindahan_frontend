@@ -168,7 +168,7 @@ export default function Landing() {
     return (
       <main className="grid min-h-screen place-items-center px-5">
         <div className="alert alert-error max-w-lg" role="alert">
-          <div><strong>Unable to connect to your store.</strong><p>{message}</p></div>
+          <div><strong>Your store did not open.</strong><p>{message}</p></div>
           <button className="btn btn-primary btn-sm" onClick={retry}>Try again</button>
         </div>
       </main>

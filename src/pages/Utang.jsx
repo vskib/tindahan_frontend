@@ -21,7 +21,7 @@ function NewCustomerModal({ onClose, onSaved }) {
     event.preventDefault();
     const credit_limit_centavos = limit.trim() ? parsePesos(limit) : null;
     if (!name.trim() || (limit.trim() && credit_limit_centavos === null)) {
-      setError('Enter the customer name and a valid optional Utang limit.');
+      setError('Enter the customer’s name. For the Utang limit, enter an amount such as 500, or leave it empty.');
       return;
     }
     setBusy(true); setError(null);
@@ -91,7 +91,7 @@ export default function Utang() {
     event.preventDefault();
     const amount_centavos = parsePesos(amount);
     if (!selected || !paying || amount_centavos === null || amount_centavos < 1) {
-      setPaymentError('Enter a valid payment amount.');
+      setPaymentError('Enter how much was paid, such as 100 or 100.50.');
       return;
     }
     setPaymentBusy(true); setPaymentError(null);
@@ -244,7 +244,7 @@ export default function Utang() {
           <form id="credit-payment-form" onSubmit={recordPayment}>
             <p className="text-sm text-base-content/60">Sale {paying.txn_no} · Remaining Utang {pesos(paying.balance_centavos)}</p>
             {paymentError && <div role="alert" className="alert alert-error mb-3">{paymentError}</div>}
-            {paymentUnknown && <div role="status" className="alert alert-warning mb-3">This payment could not be confirmed. Retry the same payment; the request key prevents duplicate records.</div>}
+            {paymentUnknown && <div role="status" className="alert alert-warning mb-3">We are not sure if this payment was saved. Press “Retry same payment”. It will never be saved twice.</div>}
             <label className="label-text mb-1 block font-medium" htmlFor="hulog-amount">Payment amount (₱)</label>
             <input id="hulog-amount" className="input input-bordered w-full" inputMode="decimal" value={amount}
               disabled={paymentUnknown} onChange={(e) => { setAmount(e.target.value); paymentKey.current = crypto.randomUUID(); }} autoFocus />

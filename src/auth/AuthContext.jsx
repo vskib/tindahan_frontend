@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, useCallback } f
 import { clearStoredSession, setRememberSession, storedSession, supabase } from '../lib/supabase.js';
 import { api, setUnauthorizedHandler } from '../lib/api.js';
 import { checkConnection, isOffline, subscribeConnection } from '../lib/connection.js';
+import { noConnection, SIGN_IN_NEEDS_INTERNET } from '../lib/messages.js';
 import { clearOfflineCatalog } from '../lib/offlineCatalog.js';
 
 const Ctx = createContext(null);
@@ -64,7 +65,7 @@ export function AuthProvider({ children }) {
         // Still saved on this device means it could not be renewed without internet, not that the person signed out.
         if (storedSession()) {
           if (userIdRef.current || openSaved()) return;
-          setState({ status: 'error', profile: null, email: null, message: 'Connect to the internet to open your store.' });
+          setState({ status: 'error', profile: null, email: null, message: 'You need internet to open your store the first time. Turn on your Wi-Fi or mobile data, then try again.' });
           return;
         }
         authRevisionRef.current += 1;
@@ -100,9 +101,9 @@ export function AuthProvider({ children }) {
     setRememberSession(rememberMe);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (!error) return;
-    if (error.name === 'AuthRetryableFetchError') throw new Error('Unable to reach the server. Check your internet connection and try again.');
+    if (error.name === 'AuthRetryableFetchError') throw new Error(navigator.onLine === false ? SIGN_IN_NEEDS_INTERNET : noConnection());
     // Deliberately vague: do not reveal whether the email exists.
-    throw new Error(error.status === 429 ? 'Too many attempts. Please wait a few minutes before trying again.' : 'Incorrect email or password.');
+    throw new Error(error.status === 429 ? 'You tried too many times. Wait a few minutes, then try again.' : 'Wrong email or password. Check them and try again.');
   }, []);
   // Other devices stay signed in unless asked otherwise; Supabase's own default signs out every device.
   const logout = useCallback(async ({ everywhere = false } = {}) => {

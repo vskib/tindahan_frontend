@@ -24,7 +24,7 @@ function SwitchModal({ cashiers, onClose }) {
       if (pendingSales().some((sale) => sale.cashier_id === profile.id)) throw new Error('Some sales are still waiting to upload. Switch after they are uploaded.');
       const { data } = await api('/api/staff/switch', { method: 'POST', body: { profile_id: chosen.id, pin } });
       const { error: failure } = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' });
-      if (failure) throw new Error('Could not switch. Please try again.');
+      if (failure) throw new Error('The cashier was not switched. Check your internet, then try again.');
       onClose();
     } catch (e) { setError(e.message); setPin(''); setBusy(false); }
   };

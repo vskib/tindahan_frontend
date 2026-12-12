@@ -192,7 +192,7 @@ describe('end to end through the real backend', () => {
     await user.click(await screen.findByRole('button', { name: /add \/ adjust stock/i }));
     await user.selectOptions(screen.getByLabelText('Reason'), 'damaged');
     await user.type(screen.getByLabelText(/quantity damaged/i), '99');
-    expect(await screen.findByText(/Stock cannot be negative/i)).toBeInTheDocument();
+    expect(await screen.findByText(/You only have .* in stock/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(await dbStock(pid)).toBe(25);
   });

@@ -54,17 +54,20 @@ export function useHidBarcodeScanner({ onScan, enabled = true, minLength = 4, du
   }, [enabled, minLength, duplicateWindow]);
 }
 
+const NOT_SECURE = 'The camera only works when the website address starts with https://. Open the website that way, or type the barcode.';
+const NOT_SUPPORTED = 'This browser cannot use the camera. Open TindaFlow in Chrome or Safari, or type the barcode.';
+
 const cameraError = (error) => {
   if (error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError') {
-    return 'Camera access was denied. Allow camera access in your browser settings, then try again.';
+    return 'TindaFlow is not allowed to use the camera. Open your browser settings, allow the camera for this website, then try again.';
   }
   if (error?.name === 'NotFoundError' || error?.name === 'DevicesNotFoundError') {
     return 'No camera was found on this device.';
   }
   if (error?.name === 'NotReadableError' || error?.name === 'TrackStartError') {
-    return 'The camera is already in use by another app. Close that app and try again.';
+    return 'Another app is using the camera. Close that app, then try again.';
   }
-  return 'The camera could not be opened. Check its permissions and try again.';
+  return 'The camera did not open. Close this window and try again, or type the barcode.';
 };
 
 const ZOOMS = [1, 2, 3];
@@ -95,10 +98,10 @@ export default function BarcodeScanner({ onClose, onScan }) {
     const start = async () => {
       try {
         if (!window.isSecureContext) {
-          throw new Error('A secure connection (HTTPS) is required to use the camera.');
+          throw new Error(NOT_SECURE);
         }
         if (!navigator.mediaDevices?.getUserMedia) {
-          throw new Error('This browser does not support camera scanning.');
+          throw new Error(NOT_SUPPORTED);
         }
         // The default camera size is too coarse for the thin bars on sachets.
         stream = await navigator.mediaDevices.getUserMedia({
@@ -155,8 +158,7 @@ export default function BarcodeScanner({ onClose, onScan }) {
         stop();
         if (active) {
           const reason = typeof e?.message === 'string' ? e.message : '';
-          setError(reason === 'A secure connection (HTTPS) is required to use the camera.'
-            || reason === 'This browser does not support camera scanning.'
+          setError(reason === NOT_SECURE || reason === NOT_SUPPORTED
             ? reason
             : cameraError(e));
           setStarting(false);

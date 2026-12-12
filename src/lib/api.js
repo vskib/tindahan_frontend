@@ -1,4 +1,5 @@
 import { checkConnection, isOffline, setOffline, subscribeConnection } from './connection.js';
+import { noConnection } from './messages.js';
 import { storedSession, supabase } from './supabase.js';
 
 export class ApiError extends Error {
@@ -15,7 +16,7 @@ export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
 
 const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 const TIMEOUT_MS = 20_000;
-const unreachable = () => new ApiError(0, 'NETWORK', 'Unable to reach the server. Check your internet connection and try again.');
+const unreachable = () => new ApiError(0, 'NETWORK', noConnection());
 
 export async function api(path, { method = 'GET', body, timeout = TIMEOUT_MS } = {}) {
   if (isOffline()) {          // already known: answer at once instead of making a customer wait
@@ -52,7 +53,7 @@ export async function api(path, { method = 'GET', body, timeout = TIMEOUT_MS } =
   if (!res.ok) {
     const e = json?.error ?? {};
     if (res.status === 401) onUnauthorized();
-    throw new ApiError(res.status, e.code ?? 'ERROR', e.message ?? 'Something went wrong. Please try again.', e.fields ?? []);
+    throw new ApiError(res.status, e.code ?? 'ERROR', e.message ?? 'Something went wrong on our side. Wait a minute, then try again.', e.fields ?? []);
   }
   return json;
 }

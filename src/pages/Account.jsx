@@ -3,6 +3,7 @@ import { api } from '../lib/api.js';
 import { supabase } from '../lib/supabase.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useFetch, useOffline } from '../lib/hooks.js';
+import { passwordProblem } from '../lib/messages.js';
 import { pendingSales } from '../lib/offlineSales.js';
 import PinInput, { pinOk } from '../components/PinInput.jsx';
 import Modal from '../components/Modal.jsx';
@@ -19,7 +20,7 @@ function ChangePassword() {
     setBusy(true); setMsg(null);
     const { error } = await supabase.auth.updateUser({ password: pw });
     setBusy(false);
-    if (error) setMsg({ kind: 'danger', text: error.message });
+    if (error) setMsg({ kind: 'danger', text: passwordProblem(error) });
     else { setMsg({ kind: 'success', text: 'Password updated.' }); setPw(''); setPw2(''); }
   };
   return (
@@ -101,7 +102,7 @@ function AddCashier({ onClose, onSaved }) {
     if (busy) return;
     setBusy(true); setError(null);
     try { await api('/api/users', { method: 'POST', body: { ...f, full_name: f.full_name.trim(), email: f.email.trim() } }); onSaved(); }
-    catch (err) { setError(err.fields?.length ? err.fields.map((x) => `${x.path}: ${x.message}`).join('; ') : err.message); setBusy(false); }
+    catch (err) { setError(err.fields?.length ? err.fields.map((x) => `${{ full_name: 'Full name', email: 'Email', password: 'Password' }[x.path] ?? 'Details'}: ${x.message}`).join(' ') : err.message); setBusy(false); }
   };
   return (
     <Modal title="Add cashier account" onClose={onClose}

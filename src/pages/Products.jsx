@@ -72,16 +72,16 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
     if (f.barcode.trim().length > 64) e.barcode = 'Barcode is too long (maximum 64 characters).';
     if (f.category.trim().length > 50) e.category = 'Category is too long (maximum 50 characters).';
     const price = parsePesos(f.price);
-    if (price === null || price < 1) e.price = 'Enter a valid sale price, such as 12 or 12.50.';
+    if (price === null || price < 1) e.price = 'Enter a price, such as 12 or 12.50.';
     if (f.saleMode === 'bundle') {
       if (!/^\d{1,4}$/.test(f.packSize.trim()) || Number(f.packSize) < 2 || Number(f.packSize) > 9999) {
         e.packSize = 'Enter 2 to 9,999 units per bundle.';
       }
     }
     const cost = parsePesos(f.cost);
-    if (cost === null) e.cost = 'Enter the cost (use 0 if unknown).';
-    if (isNew && !intOk(f.stock)) e.stock = 'Enter a whole number greater than or equal to 0.';
-    if (!intOk(f.threshold)) e.threshold = 'Enter a whole number greater than or equal to 0.';
+    if (cost === null) e.cost = 'Enter how much you paid for it. Type 0 if you do not know.';
+    if (isNew && !intOk(f.stock)) e.stock = 'Enter how many you have, such as 0 or 24. No decimals.';
+    if (!intOk(f.threshold)) e.threshold = 'Enter a number such as 5. No decimals.';
     return { e, price, cost };
   };
 
@@ -108,20 +108,15 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
       else await api(`/api/products/${product.id}`, { method: 'PUT', body: common });
       onSaved();
     } catch (err) {
-      let message = err.message;
-      if (uploadedPath) {
-        try { await removeProductImage(uploadedPath); }
-        catch (cleanupError) { message = `${message} ${cleanupError.message}`; }
-      }
+      if (uploadedPath) await removeProductImage(uploadedPath).catch(() => {});
       if (err.code === 'DUPLICATE_BARCODE') {
         setErrors({ barcode: err.message });
-        if (message !== err.message) setFormError(message);
       }
       else if (err.fields?.length) {
         setErrors(Object.fromEntries(err.fields.map((x) => [FIELD_MAP[x.path] ?? x.path, x.message])));
-        setFormError(uploadedPath && message !== err.message ? message : 'Fix the highlighted fields.');
+        setFormError('Some details need fixing. Look for the red text below.');
       }
-      else setFormError(message);
+      else setFormError(err.message);
       setBusy(false);
     }
   };

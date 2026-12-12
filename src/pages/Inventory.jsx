@@ -54,8 +54,8 @@ function AdjustModal({ product, onClose, onSaved, initialReason = 'new_delivery'
   const expiry = expiryText ?? (after === 0 ? '' : currentProduct?.expiry_date ?? '');
   let problem = null;
   if (qty !== '' && n === null) problem = 'Enter a whole number.';
-  else if (delta === 0) problem = 'This matches the current stock.';
-  else if (after !== null && after < 0) problem = `Stock cannot be negative (${current} currently in stock).`;
+  else if (delta === 0) problem = reason === 'stock_count_correction' ? 'Your count is the same as the recorded stock. Nothing to change.' : 'Enter 1 or more.';
+  else if (after !== null && after < 0) problem = `You only have ${current} in stock.`;
   else if (reason === 'other' && !note.trim()) problem = null;
   const needsNote = reason === 'other' && !note.trim();
   const canSave = delta !== null && delta !== 0 && !problem && !needsNote && !busy;
@@ -68,7 +68,7 @@ function AdjustModal({ product, onClose, onSaved, initialReason = 'new_delivery'
         if (latest.stock_qty !== current || latest.updated_at !== currentProduct?.updated_at) {
           setRefreshedProduct(latest);
           setQty('');
-          setError('Stock changed while this count was open. Recount the items and enter the actual quantity based on the updated system count. Nothing was saved.');
+          setError('Someone sold or added stock while you were counting, so nothing was saved. Please count again and enter the new number.');
           setBusy(false);
           return;
         }

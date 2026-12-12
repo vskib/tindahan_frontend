@@ -268,7 +268,7 @@
 .login-form-wrap { width: min(100%, 26rem); margin: auto; padding-block: 1.5rem; }
 .login-form-heading h2 { font-size: 2rem; font-weight: 650; line-height: 1.2; }
 .login-form-heading p, .login-form-footer { color: var(--ink-soft); }
-.login-alert { margin-top: 1.25rem; }
+.login-alert { margin-top: 1.25rem; font-size: 1rem; line-height: 1.45; }
 .login-form { display: grid; gap: 1.125rem; margin-block: 1.75rem 1.25rem; }
 .login-field { display: grid; gap: .375rem; }
 .login-field label { font-weight: 600; }
