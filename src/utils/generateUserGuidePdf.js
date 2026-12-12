@@ -31,7 +31,7 @@ const sections = [
       'At checkout, select the customer and charge the order to Utang / Lista.',
       'Open the customer record to review unpaid balances and transaction details.',
       'Use Send reminder to copy or share a polite message with the remaining balance.',
-      'Record partial or full payments as Hulog. Confirm the amount received and check the remaining balance.',
+      'Tap Record payment for a Hulog. It pays the oldest sale first. To pay for one sale only, choose Pay only this sale.',
     ],
   },
   {
@@ -47,10 +47,12 @@ const sections = [
   },
   {
     title: 'Sales History & Account (Kasaysayan ng Benta)',
-    intro: 'Look up completed transactions by date, then generate a Today, This Week, This Month, or custom report preview and download a PDF.',
+    intro: 'Look up completed transactions by date, then generate a Today, This Week, This Month, or custom report. Print it, or download it as PDF or Excel, in portrait or landscape.',
     bullets: [
       'Review past receipts and transactions by date, and open a sale to confirm its items and payment details.',
       'To cancel a wrong sale, open it and choose Void sale. Cashiers need the owner to type their PIN.',
+      'When you take cash home or pay a supplier from the drawer, record it in Cash & Expenses with Cash in or out, so the count stays correct.',
+      'The owner can download a backup of all records in My account. Do this every week and keep the file in a safe place.',
       'Set a PIN in My account. Cashiers can then use Switch on a shared phone without typing a password.',
       'Use the Account page to manage store owner account details. Keep sign-in information private and ask the owner for help when account access needs to change.',
     ],

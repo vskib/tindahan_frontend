@@ -54,33 +54,21 @@
   .receipt .row-split { display: flex; justify-content: space-between; }
 }
 
-@media print {
-  body * { visibility: hidden !important; }
-  .sales-report-print, .sales-report-print * { visibility: visible !important; }
-  .sales-report-print {
-    position: absolute !important;
-    inset: 0 auto auto 0 !important;
-    width: 100% !important;
-    max-height: none !important;
-    overflow: visible !important;
-    padding: 1rem !important;
-    color: #0f172a !important;
-    background: #fff !important;
-  }
-  .report-hide-print { display: none !important; }
-}
-
+/* Printing: only the receipt or the report goes on the paper. Everything else is taken out, not just made
+   invisible, because its empty space would push the content to the second page. */
 @media print {
   @page { margin: 4mm; }
-  body { background: #fff; }
-  body * { visibility: hidden !important; }
-  .receipt-print, .receipt-print * { visibility: visible !important; }
-  .receipt-print { position: absolute; top: 0; left: 0; width: 72mm; max-width: none; padding: 2mm; color: #000; background: #fff; font-size: 11pt; }
+  html, body { background: #fff !important; }
+  body:has(.receipt-print, .sales-report-print) :not(:has(.receipt-print, .sales-report-print), .receipt-print, .receipt-print *, .sales-report-print, .sales-report-print *) { display: none !important; }
+  body :has(.receipt-print, .sales-report-print) {
+    position: static !important; display: block !important; justify-items: normal !important; width: auto !important; max-width: none !important;
+    height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important;
+    overflow: visible !important; border: 0 !important; background: none !important; box-shadow: none !important; transform: none !important;
+  }
+  .sales-report-print { color: #0f172a; }
+  .report-hide-print, .receipt-preview-label { display: none !important; }
+  .receipt-print { width: 72mm; max-width: none; margin: 0; padding: 2mm; color: #000; background: #fff; font-size: 11pt; }
   .receipt-print .text-base-content\/60 { color: #444 !important; }
-  .receipt-preview-label { display: none; }
   .receipt-print .sep { border-color: #555; }
   .receipt-print tr { break-inside: avoid; }
-  .modal { position: static !important; display: block !important; overflow: visible !important; padding: 0 !important; }
-  .modal::before { display: none !important; }
-  .modal-box, .modal-action { position: static !important; overflow: visible !important; height: auto !important; max-height: none !important; border: 0 !important; box-shadow: none !important; }
 }

@@ -33,8 +33,10 @@ const offlineCopy = () => ({
   name: 'offline-copy',
   apply: 'build',
   generateBundle(_, bundle) {
-    const skip = /\.map$|html2canvas|jspdf|purify|index\.es/;   // only needed for PDF reports
-    const built = Object.keys(bundle).filter((file) => file.startsWith('assets/') && !skip.test(file)).map((file) => `/${file}`);
+    // Only needed for PDF and Excel files. The chunk of the Excel writer has no name of its own, so look inside.
+    const skip = (file) => /\.map$|html2canvas|jspdf|purify|index\.es/.test(file)
+      || (!bundle[file].isEntry && bundle[file].moduleIds?.some((id) => id.includes('write-excel-file')));
+    const built = Object.keys(bundle).filter((file) => file.startsWith('assets/') && !skip(file)).map((file) => `/${file}`);
     const files = ['/', ...built, '/icon.svg', '/logo-white.svg', '/manifest.webmanifest', '/icon-192.png'];
     const source = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8');
     const version = createHash('sha256').update(JSON.stringify(files) + Date.now()).digest('hex').slice(0, 12);

@@ -57,7 +57,7 @@ function Expenses() {
     <section className="card border border-base-300 bg-base-100" aria-labelledby="expenses-heading">
       <div className="border-b border-base-300 px-4 py-3">
         <h2 id="expenses-heading" className="font-semibold">Business expenses</h2>
-        <p className="text-sm text-base-content/70">Rent, electricity, transport, and other costs. They are subtracted from profit and from the cash drawer.</p>
+        <p className="text-sm text-base-content/70">Rent, electricity, transport, and other costs. They are subtracted from profit and from the cash drawer. For stock you bought to sell, use “Cash in or out” above, or it will be counted as a cost twice.</p>
       </div>
       <form className="grid gap-3 p-4 md:grid-cols-[160px_minmax(0,1fr)_160px_auto]" onSubmit={add}>
         <label className="flex flex-col text-sm"><span className="mb-1 font-medium">Date</span><input type="date" className="input input-bordered w-full" value={date} max={today} onChange={(e) => setDate(e.target.value)} /></label>

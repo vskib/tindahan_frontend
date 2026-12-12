@@ -106,6 +106,7 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
       };
       if (isNew) await api('/api/products', { method: 'POST', body: { ...common, initial_stock: Number(f.stock) } });
       else await api(`/api/products/${product.id}`, { method: 'PUT', body: common });
+      if (uploadedPath && product?.image_path) removeProductImage(product.image_path).catch(() => {});   // the old photo is not used anymore
       onSaved();
     } catch (err) {
       if (uploadedPath) await removeProductImage(uploadedPath).catch(() => {});
@@ -120,6 +121,11 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
       setBusy(false);
     }
   };
+  // Cost is always for one piece, so show the result right away: it makes a cost typed for the whole bundle easy to notice.
+  const bundle = f.saleMode === 'bundle';
+  const units = bundle ? (/^\d{1,4}$/.test(f.packSize.trim()) ? Number(f.packSize) : 0) : 1;
+  const [typedPrice, typedCost] = [parsePesos(f.price), parsePesos(f.cost)];
+  const profit = units > 0 && typedPrice && typedCost ? typedPrice - typedCost * units : null;
   const cls = (k) => `input input-bordered w-full ${errors[k] ? 'input-error' : ''}`;
   return (
     <>
@@ -135,12 +141,12 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
         </div></Field>
         <Field id="category" error={errors.category} label="Category"><input id="category" list="product-categories" className={cls('category')} value={f.category} onChange={set('category')} />
           <datalist id="product-categories">{categoryOptions.map((category) => <option key={category.id} value={category.name} />)}</datalist></Field>
-        <Field id="image" error={errors.image} label="Product image" hint="Optional. JPG, PNG, or WebP; up to 5 MB.">
+        <Field id="image" error={errors.image} label="Product image" hint="Optional. Photos are made smaller by themselves before saving.">
           <input id="image" type="file" accept={PRODUCT_IMAGE_TYPES.join(',')} className="file-input file-input-bordered w-full"
             onChange={(e) => {
               const file = e.target.files?.[0] ?? null;
               if (file && (!PRODUCT_IMAGE_TYPES.includes(file.type) || file.size > MAX_PRODUCT_IMAGE_SIZE)) {
-                setErrors((previous) => ({ ...previous, image: 'Choose a JPG, PNG, or WebP image up to 5 MB.' }));
+                setErrors((previous) => ({ ...previous, image: 'Choose a JPG, PNG, or WebP photo up to 25 MB.' }));
                 e.target.value = '';
                 setImageFile(null);
                 return;
@@ -165,7 +171,7 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
         </Field>
         <div className="grid grid-cols-12 gap-3">
           <div className="col-span-12 sm:col-span-6"><Field id="price" error={errors.price} label={`${f.saleMode === 'bundle' ? 'Bundle' : 'Individual'} price (₱)`}><input id="price" inputMode="decimal" className={cls('price')} value={f.price} onChange={set('price')} /></Field></div>
-          <div className="col-span-12 sm:col-span-6"><Field id="cost" error={errors.cost} label="Cost (₱)"><input id="cost" inputMode="decimal" className={cls('cost')} value={f.cost} onChange={set('cost')} /></Field></div>
+          <div className="col-span-12 sm:col-span-6"><Field id="cost" error={errors.cost} label={bundle ? 'Cost of ONE piece (₱)' : 'Cost (₱)'}><input id="cost" inputMode="decimal" className={cls('cost')} value={f.cost} onChange={set('cost')} /></Field></div>
         </div>
         {f.saleMode === 'bundle' && (
           <div className="mb-3 rounded-lg border border-base-300 p-3">
@@ -178,6 +184,9 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
             </div>
           </div>
         )}
+        {profit !== null && <p className={`mb-3 rounded-lg p-3 text-sm ${profit <= 0 ? 'bg-error/10 text-error' : 'bg-primary/5'}`} role="status">{profit > 0
+          ? <>You earn <strong>{pesos(profit)}</strong> on every {bundle ? `bundle of ${units}` : 'piece'}.</>
+          : <><strong>No profit.</strong> {bundle ? `${units} pieces cost you ${pesos(typedCost * units)}. Type the cost of one piece, not the whole bundle.` : 'The cost is the same as or higher than the price.'}</>}</p>}
         <div className="grid grid-cols-12 gap-3">
           {isNew && <div className="col-span-12 sm:col-span-6"><Field id="stock" error={errors.stock} label="Initial stock"><input id="stock" inputMode="numeric" className={cls('stock')} value={f.stock} onChange={set('stock')} /></Field></div>}
           <div className="col-span-12 sm:col-span-6"><Field id="threshold" error={errors.threshold} label="Low stock alert" hint="Show a warning when stock reaches or falls below this amount."><input id="threshold" inputMode="numeric" className={cls('threshold')} value={f.threshold} onChange={set('threshold')} /></Field></div>
@@ -211,6 +220,7 @@ export default function Products() {
   const [categoryName, setCategoryName] = useState('');
   const [categoryBusy, setCategoryBusy] = useState(false);
   const [categoryError, setCategoryError] = useState(null);
+  const [removing, setRemoving] = useState(null);   // the category waiting for a yes
 
   const toggleArchive = async () => {
     setArchiveBusy(true); setActionError(null);
@@ -272,6 +282,7 @@ export default function Products() {
     setCategoryBusy(true);
     try {
       await api(`/api/product-categories/${item.id}`, { method: 'DELETE' });
+      setRemoving(null);
       if (category === item.name) setCategory('');
       categories.reload();
       list.reload();
@@ -286,7 +297,7 @@ export default function Products() {
       <div className="products-heading">
         <h1 className="page-title">Products</h1>
         {isOwner && <div className="flex gap-2">
-          <button className="btn btn-outline" onClick={() => { setCategoryError(null); setCategoryModal(true); }}><Tags className="size-4" aria-hidden="true" />Manage categories</button>
+          <button className="btn btn-outline" onClick={() => { setCategoryError(null); setRemoving(null); setCategoryModal(true); }}><Tags className="size-4" aria-hidden="true" />Manage categories</button>
           <button className="btn btn-primary" onClick={() => { setScannerBarcode(''); setScannerStatus({ kind: 'ready', text: 'Ready' }); setEditing('new'); }}><Plus className="size-4" aria-hidden="true" />Add product</button>
         </div>}
       </div>
@@ -329,7 +340,8 @@ export default function Products() {
                   <td className="money" data-label="Sale price">{p.sale_mode === 'bundle'
                     ? `${p.pack_size} units at ${pesos(p.price_centavos)}`
                     : pesos(p.price_centavos)}</td>
-                  {isOwner && <td className="money" data-label="Cost">{p.cost_centavos != null ? pesos(p.cost_centavos) : '—'}</td>}
+                  {isOwner && <td className="money" data-label="Cost"><span>{p.cost_centavos != null ? pesos(p.cost_centavos) : '—'}{p.sale_mode === 'bundle' && p.cost_centavos != null && ' each'}
+                    {p.is_active && p.cost_centavos > 0 && p.cost_centavos * (p.pack_size ?? 1) >= p.price_centavos && <span className="block text-sm text-error">Check cost: no profit</span>}</span></td>}
                   <td className="money" data-label="In stock">{p.stock_qty} {p.is_active && p.stock_qty <= p.low_stock_threshold && <span className={`badge ms-1 ${p.stock_qty === 0 ? 'inventory-status-out' : 'inventory-status-low'}`}>{p.stock_qty === 0 ? 'Out' : 'Low'}</span>}</td>
                   {isOwner && <td data-label="Status">{p.is_active ? <span className="badge inventory-status-in">Active</span> : <span className="badge badge-neutral">Archived</span>}</td>}
                   {isOwner && <td className="stack-actions text-right whitespace-nowrap">
@@ -357,9 +369,13 @@ export default function Products() {
           </form>
           <div className="space-y-2">
             {categoryRows.map((item) => (
-              <div className="flex items-center justify-between rounded-lg border border-base-300 px-3 py-2" key={item.id}>
-                <span>{item.name}</span>
-                <button className="btn btn-sm btn-outline btn-error" disabled={categoryBusy} onClick={() => removeCategory(item)}>Remove</button>
+              <div className="rounded-lg border border-base-300 px-3 py-2" key={item.id}>
+                <div className="flex items-center justify-between gap-2"><span>{item.name}</span>
+                  {removing !== item.id && <button className="btn btn-sm btn-outline btn-error" aria-label={`Remove ${item.name}`} disabled={categoryBusy} onClick={() => setRemoving(item.id)}>Remove</button>}</div>
+                {removing === item.id && <div role="alert" className="mt-2">
+                  <p className="mb-2 text-sm">Every product in {item.name} will have no category. The products stay, but this cannot be undone.</p>
+                  <div className="flex flex-wrap gap-2"><button className="btn btn-sm btn-error" disabled={categoryBusy} onClick={() => removeCategory(item)}>{categoryBusy && <Spin />}Yes, remove it</button>
+                    <button className="btn btn-sm btn-outline" disabled={categoryBusy} onClick={() => setRemoving(null)}>Keep it</button></div></div>}
               </div>
             ))}
             {categoryRows.length === 0 && <Empty>No categories yet.</Empty>}

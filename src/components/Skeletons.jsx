@@ -197,14 +197,12 @@ export const SaleDetailSkeleton = () => (
     <div className="rounded-lg border border-base-300 bg-base-200/50 p-4"><ReceiptSkeleton /></div>
   </div>
 );
-export const ReportSkeleton = ({ amounts }) => (
+export const ReportSkeleton = ({ tables }) => (
   <div className="space-y-5">
     <Status />
-    <div className="border-b border-base-300 pb-3"><div className="text-xl"><Line w="10rem" /></div><div className="text-sm"><Line w="16rem" /></div></div>
-    <div><h3 className="mb-2 font-semibold">Cash drawer reconciliation</h3>
-      <div className="grid gap-2 sm:grid-cols-2">{times(10, (index) => <div key={index} className="flex justify-between gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm"><Line w={nameWidth(index)} /><Line w="4rem" /></div>)}</div></div>
-    <div><div className="mb-2"><Line w="7rem" /></div>
-      <div className="grid gap-2 sm:grid-cols-3">{times(amounts, (index) => <div key={index} className="rounded-md border border-base-300 p-3"><span className="block text-xs"><Line w="5rem" /></span><span className="mt-1 block text-lg"><Line w="6rem" /></span></div>)}</div></div>
+    <div><div className="text-xl"><Line w="10rem" /></div><div className="text-sm"><Line w="16rem" /></div></div>
+    {times(tables, (table) => <div key={table}><h3 className="font-semibold"><Line w="9rem" /></h3>
+      <div className="report-scroll mt-2"><table className="report-table"><tbody>{times(table ? 5 : 8, (index) => <tr key={index}><td><Line w={nameWidth(index)} /></td><td className="money"><Line w="4rem" /></td></tr>)}</tbody></table></div></div>)}
   </div>
 );
 

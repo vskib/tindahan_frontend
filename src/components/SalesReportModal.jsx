@@ -1,136 +1,87 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
 import Modal from './Modal.jsx';
-import { ErrorAlert } from './Ui.jsx';
+import { ErrorAlert, Spin } from './Ui.jsx';
 import { ReportSkeleton } from './Skeletons.jsx';
-import { pesos } from '../lib/money.js';
-import { summarizeProfit, uncostedNote } from '../lib/profit.js';
-import { generateSalesReportPdf } from '../utils/generateSalesReportPdf.js';
+import { downloadReport } from '../lib/reportFiles.js';
+import { buildSalesReport, cellText, isMoney } from '../lib/salesReport.js';
 
-export default function SalesReportModal({ onClose, from, to, profile, report, startingDrawer, endingDrawer, loading, error, isOwner }) {
-  const [generating, setGenerating] = useState(false);
-  const [pdfError, setPdfError] = useState(null);
-  const reportData = report?.data ?? [];
-  const reconciliation = report?.reconciliation ?? {};
-  const { revenue: grossRevenue, uncosted, grossProfit, costOfGoods } = summarizeProfit(reportData);
-  const expenses = Number(reconciliation.business_expenses_centavos ?? 0);
-  const netProfit = grossProfit == null ? null : grossProfit - expenses;
-  const profitNote = grossProfit == null ? 'Profit is unavailable because no sold item has a recorded cost.' : uncostedNote(uncosted);
-  const openingCash = Number(startingDrawer?.data?.opening_cash_centavos ?? 0);
-  const expectedCash = openingCash
-    + Number(reconciliation.cash_sales_centavos ?? 0)
-    + Number(reconciliation.hulog_cash_centavos ?? 0)
-    - expenses;
-  const countedCash = endingDrawer?.data?.counted_cash_centavos ?? null;
-  const rangeLabel = from === to ? from : `${from} to ${to}`;
-  const topProducts = report?.top_products ?? [];
-  const lowStock = report?.low_stock ?? [];
-  const pdfReport = {
-    storeName: profile?.store_name || 'TindaFlow',
-    cashierName: profile?.full_name || '—',
-    from,
-    to,
-    reconciliation,
-    openingCash,
-    expectedCash,
-    countedCash,
-    grossRevenue,
-    costOfGoods,
-    netProfit,
-    isOwner,
-    profitNote,
-    topProducts,
-    lowStock,
-  };
-  const downloadPdf = async () => {
-    setGenerating(true);
-    setPdfError(null);
-    try {
-      await generateSalesReportPdf(pdfReport);
-    } catch (generationError) {
-      setPdfError(generationError.message);
-    } finally {
-      setGenerating(false);
-    }
-  };
-  const printReport = () => window.print();
+const OPTIONS_KEY = 'tindahan.report-options';
+const TYPES = { pdf: 'PDF', excel: 'Excel' };
+const ORIENTATIONS = { portrait: 'Portrait (tall)', landscape: 'Landscape (wide)' };
 
+function savedOptions() {
+  let saved = null;
+  try { saved = JSON.parse(window.localStorage.getItem(OPTIONS_KEY)); } catch { /* start with the usual choice */ }
+  return { type: saved?.type in TYPES ? saved.type : 'pdf', orientation: saved?.orientation in ORIENTATIONS ? saved.orientation : 'portrait' };
+}
+
+const Choice = ({ label, options, value, onChange }) => (
+  <div>
+    <p className="mb-1 font-medium">{label}</p>
+    <div className="filter-pills" role="group" aria-label={label}>{Object.entries(options).map(([key, text]) => (
+      <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>))}</div>
+  </div>
+);
+
+function Section({ section }) {
+  return (
+    <section>
+      <h3 className="font-semibold">{section.title}</h3>
+      {section.note && <p className="mt-1 text-sm">{section.note}</p>}
+      {section.rows.length === 0 ? <p className="mt-1 text-sm text-base-content/70">{section.empty}</p> : (
+        <div className="report-scroll mt-2"><table className="report-table">
+          <thead><tr>{section.columns.map((column) => <th key={column.label} className={column.right ? 'text-right' : ''}>{column.label}</th>)}</tr></thead>
+          <tbody>{section.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => (
+            <td key={j} className={`${section.columns[j].right ? 'money' : ''}${isMoney(cell) && cell.centavos < 0 ? ' text-error' : ''}`}>{cellText(cell)}</td>))}</tr>)}</tbody>
+        </table></div>
+      )}
+    </section>
+  );
+}
+
+export default function SalesReportModal({ onClose, from, to, period, profile, report, loading, error, isOwner }) {
+  const [options, setOptions] = useState(savedOptions);
+  const [saving, setSaving] = useState(false);
+  const [fileError, setFileError] = useState(null);
+  const content = useMemo(() => buildSalesReport({ report, from, to, period, profile, isOwner }), [report, from, to, period, profile, isOwner]);
+  const ready = !loading && !error && Boolean(report);
+  const choose = (key) => (value) => {
+    const next = { ...options, [key]: value };
+    setOptions(next);
+    try { window.localStorage.setItem(OPTIONS_KEY, JSON.stringify(next)); } catch { /* only for convenience */ }
+  };
+  const download = async () => {
+    setSaving(true); setFileError(null);
+    try { await downloadReport(content, options); }
+    catch (cause) { console.error(cause); setFileError('The file was not made. Check your internet, then try again.'); }
+    setSaving(false);
+  };
   return (
     <Modal title="Sales report" onClose={onClose} size="max-w-3xl"
       footer={<>
-        <button type="button" className="btn btn-outline btn-secondary report-hide-print" onClick={printReport} disabled={loading || Boolean(error)}>
-          <Printer className="size-4" aria-hidden="true" />Print report
-        </button>
-        <button type="button" className="btn btn-primary report-hide-print" onClick={downloadPdf} disabled={loading || Boolean(error) || generating}>
-          <Download className="size-4" aria-hidden="true" />{generating ? 'Preparing PDF…' : 'Download PDF'}
-        </button>
-        <button type="button" className="btn btn-ghost report-hide-print" onClick={onClose}>Close</button>
+        <button type="button" className="btn btn-outline btn-secondary" onClick={() => window.print()} disabled={!ready}><Printer className="size-4" aria-hidden="true" />Print</button>
+        <button type="button" className="btn btn-primary" onClick={download} disabled={!ready || saving}>
+          {saving ? <Spin /> : <Download className="size-4" aria-hidden="true" />}Download {TYPES[options.type]}</button>
       </>}>
-      {loading && <ReportSkeleton amounts={isOwner ? 3 : 1} />}
+      <style>{`@media print { @page { size: A4 ${options.orientation}; margin: 12mm; } }`}</style>
+      <div className="mb-5 flex flex-wrap gap-x-8 gap-y-3 border-b border-base-300 pb-5">
+        <Choice label="File type" options={TYPES} value={options.type} onChange={choose('type')} />
+        <Choice label="Paper direction" options={ORIENTATIONS} value={options.orientation} onChange={choose('orientation')} />
+      </div>
+      {fileError && <div role="alert" className="alert alert-error mb-4">{fileError}</div>}
+      {loading && <ReportSkeleton tables={isOwner ? 3 : 2} />}
       <ErrorAlert error={error} />
-      {!loading && !error && (
+      {ready && (
         <div className="sales-report-print space-y-5">
-          {pdfError && <div role="alert" className="alert alert-error report-hide-print">{pdfError}</div>}
-          <header className="border-b border-base-300 pb-3">
-            <div className="text-xl font-bold text-slate-900">{profile?.store_name || 'TindaFlow'}</div>
-            <div className="text-sm text-base-content/60">{rangeLabel} · Prepared by {profile?.full_name || '—'}</div>
+          <header>
+            <div className="text-xl font-bold">{content.store}</div>
+            <div className="text-sm text-base-content/70">{content.dates}. {content.preparedBy}.</div>
           </header>
-          <section>
-            <h3 className="mb-2 font-semibold">Cash drawer reconciliation</h3>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {[
-                ['Starting counter cash', openingCash],
-                ['Total cash sales', reconciliation.cash_sales_centavos],
-                ['Total GCash / Maya sales', reconciliation.ewallet_sales_centavos],
-                ['Total Utang charged', reconciliation.utang_charged_centavos],
-                ['Utang payments collected', Number(reconciliation.hulog_cash_centavos ?? 0) + Number(reconciliation.hulog_ewallet_centavos ?? 0)],
-                ['Utang payments in cash', reconciliation.hulog_cash_centavos],
-                ['Utang payments by GCash / Maya', reconciliation.hulog_ewallet_centavos],
-                ['Recorded cash expenses', reconciliation.business_expenses_centavos],
-                ['Expected ending cash', expectedCash],
-                ['Actual cash counted', countedCash],
-              ].map(([label, value]) => <div key={label} className="flex justify-between gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm">
-                <span>{label}</span><strong className="tabular-nums">{value == null ? '—' : pesos(value)}</strong>
-              </div>)}
-            </div>
-            {countedCash != null && <p className={`mt-2 text-sm font-semibold tabular-nums ${countedCash === expectedCash ? 'text-success' : countedCash > expectedCash ? 'text-primary' : 'text-error'}`}>
-              {countedCash === expectedCash ? 'Balanced' : countedCash > expectedCash ? 'Over' : 'Short'} · {pesos(Math.abs(countedCash - expectedCash))}
-            </p>}
-          </section>
-          <section>
-            <h3 className="mb-2 font-semibold">{isOwner ? 'Profit summary' : 'Sales summary'}</h3>
-            <div className="grid gap-2 sm:grid-cols-3">
-              <ReportAmount label="Total sales" value={grossRevenue} />
-              {isOwner && <ReportAmount label="Cost of goods (Puhunan)" value={costOfGoods} />}
-              {isOwner && <ReportAmount label="Net profit (Tubo)" value={netProfit} />}
-            </div>
-            {isOwner && profitNote && <p className="note-partial mt-2 text-sm" role="note">{profitNote}</p>}
-          </section>
-          <section>
-            <h3 className="mb-2 font-semibold">Top-selling products</h3>
-            {topProducts.length ? <ol className="grid gap-1 sm:grid-cols-2">{topProducts.map((product, index) => (
-              <li key={product.product_id ?? product.product_name} className="flex justify-between gap-2 rounded-md border border-base-300 px-3 py-2 text-sm">
-                <span>{index + 1}. {product.product_name} · {product.qty_sold} sold</span><strong className="tabular-nums">{pesos(product.total_centavos)}</strong>
-              </li>
-            ))}</ol> : <p className="text-sm text-base-content/60">No products sold in this period.</p>}
-          </section>
-          <section>
-            <h3 className="mb-2 font-semibold">Items to restock</h3>
-            {lowStock.length ? <ul className="grid gap-1 sm:grid-cols-2">{lowStock.map((product) => (
-              <li key={product.name} className="flex justify-between gap-2 rounded-md border border-base-300 px-3 py-2 text-sm">
-                <span>{product.name}</span><strong>{product.stock_qty} left · restock at {product.low_stock_threshold}</strong>
-              </li>
-            ))}</ul> : <p className="text-sm text-base-content/60">No low-stock items.</p>}
-          </section>
+          {content.sections.filter((section) => !section.fileOnly).map((section) => <Section key={section.title} section={section} />)}
+          {content.sections.some((section) => section.fileOnly) && <p className="report-hide-print text-sm text-base-content/70">The downloaded file also has the stock of every product.</p>}
         </div>
       )}
     </Modal>
   );
-}
-
-function ReportAmount({ label, value }) {
-  return <div className="rounded-md border border-base-300 p-3">
-    <span className="block text-xs text-base-content/60">{label}</span>
-    <strong className="mt-1 block text-lg tabular-nums">{value == null ? 'Unavailable' : pesos(value)}</strong>
-  </div>;
 }

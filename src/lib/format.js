@@ -2,6 +2,8 @@ const TZ = 'Asia/Manila';   // receipts and reports use Philippine time regardle
 const dt = new Intl.DateTimeFormat('en-PH', { timeZone: TZ, dateStyle: 'medium', timeStyle: 'short' });
 const day = new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', dateStyle: 'medium' });
 const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: TZ });
+const time = new Intl.DateTimeFormat('en-PH', { timeZone: TZ, timeStyle: 'short' });
+export const formatTime = (iso) => time.format(new Date(iso));
 export const formatDateTime = (iso) => dt.format(new Date(iso));
 /** A calendar date such as 2026-12-31, with no time of day. */
 export const formatDay = (ymdStr) => day.format(new Date(`${ymdStr}T00:00:00Z`));

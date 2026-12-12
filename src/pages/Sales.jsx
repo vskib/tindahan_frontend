@@ -86,8 +86,6 @@ export default function Sales() {
   const list = useFetch(() => (rangeError ? Promise.resolve(null) : api(`/api/sales?from=${from}&to=${to}&page=${page}&pageSize=${pageSize}`)), [from, to, page, rangeError]);
   const days = useFetch(() => (!isOwner || rangeError ? Promise.resolve(null) : api(`/api/reports/daily-sales?from=${from}&to=${to}`)), [from, to, isOwner, rangeError]);
   const report = useFetch(() => (!reportRequested || rangeError ? Promise.resolve(null) : api(`/api/reports/period-sales?from=${from}&to=${to}&period=${period}`)), [from, to, period, rangeError, reportRequested]);
-  const startingDrawer = useFetch(() => (!reportRequested || rangeError ? Promise.resolve(null) : api(`/api/cash-drawer?date=${from}`)), [from, rangeError, reportRequested]);
-  const endingDrawer = useFetch(() => (!reportRequested || rangeError ? Promise.resolve(null) : api(`/api/cash-drawer?date=${to}`)), [to, rangeError, reportRequested]);
 
   const setRange = (a, b, filter = 'custom', group = 'day') => {
     setFrom(a); setTo(b); setPage(1); setDateFilter(filter); setPeriod(group);
@@ -100,77 +98,13 @@ export default function Sales() {
     else setPeriod('day');
   };
   const generateReport = () => {
-    setReportOpen(true);
-    if (reportRequested) {
-      report.reload();
-      startingDrawer.reload();
-      endingDrawer.reload();
-    } else {
-      setReportRequested(true);
-    }
+    if (reportRequested) report.reload();
+    else setReportRequested(true);
   };
   const rows = list.data?.data ?? [];
   const dayRows = days.data?.data ?? [];
   const reportRows = report.data?.data ?? [];
   const inventory = report.data?.inventory ?? null;
-  const downloadReport = () => {
-    const escape = (value) => {
-      let text = String(value);
-      // Quoting alone does not stop spreadsheet programs from evaluating formulas.
-      if (typeof value === 'string' && /^[\u0000-\u0020]*[=+\-@]/.test(text)) text = `'${text}`;
-      return `"${text.replaceAll('"', '""')}"`;
-    };
-    const csvRows = [
-      ['Section', 'Period / Product', 'Transactions', 'Units sold', 'Total sales (PHP)', ...(isOwner ? ['Sales without a recorded cost (PHP)', 'Estimated gross profit (based on costs when sold; PHP)', 'Business expenses (PHP)', 'Net profit (PHP)'] : []), 'Average sale (PHP)', 'Starting inventory (units)', 'Ending inventory (units)', 'Inventory change (units)', 'Current inventory (units)', 'Product status'],
-      ...reportRows.map((r) => {
-        const total = Number(r.total_centavos) / 100;
-        const average = Number(r.txn_count || 0) > 0 ? total / Number(r.txn_count) : 0;
-        const row = [
-          'Sales',
-          period === 'week' ? `Week of ${r.period_start}` : period === 'month' ? r.period_start.slice(0, 7) : r.period_start,
-          r.txn_count,
-          r.qty_sold ?? 0,
-          total.toFixed(2),
-        ];
-        if (isOwner) row.push(
-          (summarizeProfit([r]).uncosted / 100).toFixed(2),
-          r.estimated_gross_profit_centavos != null ? (Number(r.estimated_gross_profit_centavos) / 100).toFixed(2) : 'MISSING COST DATA',
-          (Number(r.expense_total_centavos || 0) / 100).toFixed(2),
-          r.net_profit_centavos != null ? (Number(r.net_profit_centavos) / 100).toFixed(2) : 'MISSING COST DATA',
-        );
-        row.push(average.toFixed(2), '', '', '', '', '');
-        return row;
-      }),
-    ];
-    if (inventory) {
-      // Inventory figures start after the sales columns, which differ by role.
-      const line = (name, ...values) => ['Inventory', name, ...Array(csvRows[0].indexOf('Starting inventory (units)') - 2).fill(''), ...values];
-      csvRows.push(
-        [],
-        line(`Total at start of ${inventory.starting_date}`, inventory.starting_units),
-        line(`Total at end of ${inventory.ending_date}`, '', inventory.ending_units),
-        line('Current total units', '', '', '', inventory.current_units),
-        ...inventory.products.map((product) => line(
-          product.name,
-          product.starting_qty,
-          product.ending_qty,
-          product.ending_qty - product.starting_qty,
-          product.current_qty,
-          product.is_active ? 'Active' : 'Archived',
-        )),
-      );
-    }
-    const csv = csvRows.map((row) => row.map(escape).join(',')).join('\r\n');
-    const url = window.URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    const reportKind = period === 'week' ? 'weekly' : period === 'month' ? 'monthly' : 'daily';
-    link.download = `${reportKind}-sales-${from}-to-${to}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => window.URL.revokeObjectURL(url), 0);
-  };
   const grand = dayRows.reduce((s, r) => s + Number(r.total_centavos), 0);
   const grandCount = dayRows.reduce((s, r) => s + Number(r.txn_count), 0);
   const reportTotals = reportRows.reduce((s, r) => ({
@@ -234,7 +168,7 @@ export default function Sales() {
           <div><h2 id="report-heading" className="font-semibold">{reportHeading}</h2><p className="text-sm text-base-content/70">{isOwner ? 'Profit, stock and cash for the dates above.' : 'Includes only your sales.'}</p></div>
           <div className="flex flex-wrap items-center gap-2">
             <button className="btn btn-primary" onClick={generateReport} disabled={Boolean(rangeError) || report.loading}>Generate report</button>
-            <button className="btn btn-outline btn-primary" onClick={downloadReport} disabled={!reportRequested || report.loading || Boolean(report.error) || (!reportRows.length && !inventory)}>Download CSV</button>
+            <button className="btn btn-outline btn-primary" onClick={() => { setReportRequested(true); setReportOpen(true); }} disabled={Boolean(rangeError)}>Print or download</button>
           </div>
         </div>
         {report.loading && reportRequested ? <ReportTotalsSkeleton labels={isOwner ? ['Total sales', 'Estimated profit', 'Expenses', 'Net profit', 'Average sale'] : ['Total sales', 'Average sale']} /> : report.error ? null : !reportRequested ? <Empty>Generate a report to see totals for these dates.</Empty> : reportRows.length === 0 && !inventory ? <Empty>No sales for these dates.</Empty> : (
@@ -321,13 +255,11 @@ export default function Sales() {
 
       {viewing && <SaleDetail id={viewing} isOwner={isOwner} onClose={() => setViewing(null)} onVoided={() => {
         list.reload(); days.reload();
-        if (reportRequested) { report.reload(); startingDrawer.reload(); endingDrawer.reload(); }
+        if (reportRequested) report.reload();
         window.dispatchEvent(new Event('cash-drawer-update'));
       }} />}
-      {reportOpen && <SalesReportModal onClose={() => setReportOpen(false)} from={from} to={to} profile={profile}
-        report={report.data} startingDrawer={startingDrawer.data} endingDrawer={endingDrawer.data}
-        loading={report.loading || startingDrawer.loading || endingDrawer.loading}
-        error={report.error ?? startingDrawer.error ?? endingDrawer.error} isOwner={isOwner} />}
+      {reportOpen && <SalesReportModal onClose={() => setReportOpen(false)} from={from} to={to} period={period} profile={profile}
+        report={report.data} loading={report.loading} error={report.error} isOwner={isOwner} />}
     </>
   );
 }

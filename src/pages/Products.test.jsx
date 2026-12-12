@@ -38,6 +38,20 @@ it('puts the scanned barcode in the product form and keeps what was typed', asyn
   expect(screen.queryByRole('button', { name: 'Fake camera' })).not.toBeInTheDocument();
 });
 
+it('explains that the cost is for one piece and warns when a bundle makes no profit', async () => {
+  const user = userEvent.setup();
+  render(<Products />);
+  await user.click(screen.getByRole('button', { name: 'Add product' }));
+  await user.selectOptions(screen.getByLabelText('Sale type'), 'bundle');
+  await user.type(screen.getByLabelText('Units per bundle'), '3');
+  await user.type(screen.getByLabelText('Bundle price (₱)'), '20');
+  await user.type(screen.getByLabelText('Cost of ONE piece (₱)'), '18');
+  expect(screen.getByText('No profit.').parentElement).toHaveTextContent('3 pieces cost you ₱54.00');
+  await user.clear(screen.getByLabelText('Cost of ONE piece (₱)'));
+  await user.type(screen.getByLabelText('Cost of ONE piece (₱)'), '6');
+  expect(screen.getByText(/You earn/)).toHaveTextContent('You earn ₱2.00 on every bundle of 3.');
+});
+
 it('warns right away when another product already has the barcode', async () => {
   owner = { id: 'p9', name: 'Bear Brand' };
   await scan();

@@ -52,6 +52,24 @@ describe('POS order', () => {
     expect(screen.getByLabelText('Utang customer')).toHaveValue('');
   });
 
+  it('keeps an unfinished order when the person leaves the page, with today’s price', async () => {
+    const user = userEvent.setup();
+    const first = render(<POS />);
+    await user.click(screen.getByText('Canned Milk').closest('button'));
+    await user.click(screen.getByText('Canned Milk', { selector: 'button *' }).closest('button'));
+    first.unmount();
+    product.price_centavos = 6000;
+    const second = render(<POS />);
+    product.price_centavos = 5500;
+    expect((await screen.findAllByText(/A price or the stock changed/)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('₱120.00').length).toBeGreaterThan(0);
+    second.unmount();
+    const other = JSON.parse(window.localStorage.getItem('tindahan.order:test-user'));
+    window.localStorage.setItem('tindahan.order:test-user', JSON.stringify({ ...other, day: '2020-01-01' }));
+    render(<POS />);
+    expect(screen.queryByText('₱120.00')).not.toBeInTheDocument();
+  });
+
   it('finishes the sale on this device when there is no internet', async () => {
     apiMock.mockRejectedValue(Object.assign(new Error('No internet'), { status: 0 }));
     const user = userEvent.setup();

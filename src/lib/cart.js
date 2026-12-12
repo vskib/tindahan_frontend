@@ -30,6 +30,22 @@ export const setQty = (cart, id, qty) => {
   if (qty <= 0) return removeLine(cart, id);
   return cart.map((l) => (l.product_id === id ? { ...l, qty: Math.min(qty, l.stock, 9999) } : l));
 };
+/** Brings a kept order up to date with today's prices and stock. `gone` lists what can no longer be sold. */
+export function refreshCart(cart, products) {
+  const byId = new Map(products.map((product) => [product.id, product]));
+  const gone = [];
+  let changed = false;
+  const lines = cart.flatMap((line) => {
+    if (line.custom) return [line];
+    const product = byId.get(line.product_id);
+    const units = product?.sale_mode === 'bundle' ? product.pack_size : 1;
+    const stock = product ? Math.floor(product.stock_qty / units) : 0;
+    if (stock < 1) { gone.push(line.name); return []; }
+    if (product.price_centavos !== line.price_centavos || units !== line.units_per_sale || line.qty > stock) changed = true;
+    return [{ ...line, name: product.name, price_centavos: product.price_centavos, qty: Math.min(line.qty, stock), stock, sale_mode: product.sale_mode ?? 'individual', units_per_sale: units }];
+  });
+  return { cart: lines, gone, changed };
+}
 export const removeLine = (cart, id) => cart.filter((l) => l.product_id !== id);
 export const cartTotal = (cart) => cart.reduce((sum, l) => sum + l.price_centavos * l.qty, 0);
 export const cartCount = (cart) => cart.reduce((sum, l) => sum + l.qty, 0);

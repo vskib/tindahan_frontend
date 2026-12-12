@@ -6,6 +6,7 @@ import { useFetch, useOffline } from '../lib/hooks.js';
 import { passwordProblem } from '../lib/messages.js';
 import { pendingSales } from '../lib/offlineSales.js';
 import PinInput, { pinOk } from '../components/PinInput.jsx';
+import BackupCard from '../components/BackupCard.jsx';
 import ManageCashiers from '../components/ManageCashiers.jsx';
 import { Spin } from '../components/Ui.jsx';
 
@@ -88,6 +89,7 @@ export default function Account() {
         </div>
       </div></div>
       {isOwner && <ManageCashiers />}
+      {isOwner && <BackupCard />}
       <section className="card mb-3 border border-base-300 bg-base-100 shadow-sm" aria-labelledby="access-title">
         <div className="border-b border-base-300 px-4 py-3"><strong id="access-title">Store permissions</strong></div>
         <div className="card-body grid gap-4 sm:grid-cols-2">

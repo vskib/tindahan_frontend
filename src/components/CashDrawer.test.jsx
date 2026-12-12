@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
 vi.mock('../lib/api.js', () => ({ api: apiMock }));
-vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: () => ({ profile: { id: 'cashier-1' } }) }));
+vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: () => ({ isOwner: true, profile: { id: 'cashier-1' } }) }));
 
 import CashDrawer from './CashDrawer.jsx';
 
@@ -73,5 +73,38 @@ describe('CashDrawer', () => {
     // Once saved, the field follows the stored value again.
     await user.click(screen.getAllByRole('button', { name: 'Save' })[1]);
     await waitFor(() => expect(counted).toHaveValue('123.00'));
+  });
+
+  it('records cash taken out once, even when the first try fails, and lets the owner delete it', async () => {
+    const movements = [];
+    const sent = [];
+    apiMock.mockImplementation(async (path, options = {}) => {
+      if (options.method === 'POST') {
+        sent.push(options.body);
+        if (sent.length === 1) throw new Error('No internet');
+        movements.push({ ...options.body, created_at: '2026-12-12T05:00:00Z', by: { full_name: 'Ana' } });
+        return { data: {} };
+      }
+      if (options.method === 'DELETE') { movements.length = 0; return { data: {} }; }
+      return { data: { opening_cash_centavos: 0, counted_cash_centavos: null, expected_cash_centavos: 0, movements: [...movements] } };
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const user = userEvent.setup();
+    render(<CashDrawer />);
+    await user.click(await screen.findByRole('button', { name: 'Cash in or out' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.click(dialog.getByLabelText(/Paid a supplier/));
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(dialog.getByRole('alert')).toHaveTextContent('Enter an amount');
+    await user.type(dialog.getByLabelText('Amount (₱)'), '350.50');
+    await user.type(dialog.getByLabelText('Note (optional)'), 'Coke');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await dialog.findByText('No internet')).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Paid a supplier: Coke')).toBeInTheDocument();
+    expect(sent[0]).toEqual(sent[1]);
+    expect(sent[0]).toEqual({ id: expect.any(String), kind: 'supplier', amount_centavos: 35050, note: 'Coke' });
+    await user.click(screen.getByRole('button', { name: /^Delete Paid a supplier/ }));
+    await waitFor(() => expect(screen.queryByText('Paid a supplier: Coke')).not.toBeInTheDocument());
   });
 });

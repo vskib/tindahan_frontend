@@ -315,3 +315,21 @@
 .message-preview { padding: .75rem 1rem; border-radius: .5rem; background: var(--leaf-tint); white-space: pre-line; overflow-wrap: anywhere; user-select: all; }
 .manage-cashier > * + * { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .manage-cashier h3 { font-size: 1.0625rem; font-weight: 600; }
+
+/* ---- sales report: wide tables scroll by themselves, and print in full ---- */
+.report-scroll { overflow-x: auto; }
+.report-table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+.report-table th { padding: .375rem .75rem; border-bottom: 1px solid var(--line-strong); color: var(--ink-soft); font-size: .875rem; font-weight: 600; text-align: left; white-space: nowrap; }
+.report-table th.text-right { text-align: right; }
+.report-table td { padding: .4375rem .75rem; border-bottom: 1px solid var(--line); }
+.report-table :is(th, td):first-child { padding-left: 0; }
+.report-table :is(th, td):last-child { padding-right: 0; }
+.report-table td.money { text-align: right; white-space: nowrap; }
+.report-table:has(th:nth-child(4)) td:first-child { white-space: nowrap; }   /* dates */
+@media print {
+  .report-scroll { overflow: visible; }
+  .report-table { font-size: 9.5pt; }
+  .report-table tr, .sales-report-print h3 { break-inside: avoid; }
+  .report-table thead { display: table-header-group; }
+  .sales-report-print h3 { break-after: avoid; }
+}

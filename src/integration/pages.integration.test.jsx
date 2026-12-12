@@ -113,7 +113,7 @@ describe('end to end through the real backend', () => {
     await svc.query('select public.checkout_sale($1,$2,$3::jsonb,$4)', [cashier, uuid(), JSON.stringify([{ product_id: pid, qty: 7 }]), 99999]);
     await user.type(screen.getByLabelText(/cash received/i), '500');
     await user.click(screen.getByRole('button', { name: /complete sale/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Not enough stock.*1 available, 8 requested/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Not enough .*Sardines\. You have 1, but the order needs 8\./);
     expect(await dbStock(pid)).toBe(1);
   });
 
@@ -125,7 +125,7 @@ describe('end to end through the real backend', () => {
     expect(await screen.findByText('Weekly sales report')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Generate report' }));
     expect(await screen.findByRole('columnheader', { name: 'Week starting (Monday)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Print or download' })).toBeEnabled();
     const row = screen.getByText(txn).closest('tr');
     expect(row).toHaveTextContent('₱51.50');
     expect(row).toHaveTextContent('₱100.00');

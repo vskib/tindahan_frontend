@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ChevronLeft, MessageSquareText, Plus, Search, Trash2, WalletCards } from 'lucide-react';
+import { ChevronLeft, HandCoins, MessageSquareText, Pencil, Plus, Search, Trash2, WalletCards } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { isAmbiguous } from '../lib/checkout.js';
 import { useFetch } from '../lib/hooks.js';
@@ -11,10 +11,11 @@ import Modal from '../components/Modal.jsx';
 import { Empty, ErrorAlert, Spin } from '../components/Ui.jsx';
 import { UtangDetailSkeleton, UtangSkeleton, UtangTotalSkeleton } from '../components/Skeletons.jsx';
 
-function NewCustomerModal({ onClose, onSaved }) {
-  const [name, setName] = useState('');
-  const [nickname, setNickname] = useState('');
-  const [limit, setLimit] = useState('');
+/** Adds a customer, or changes the one given. */
+function CustomerModal({ customer, onClose, onSaved }) {
+  const [name, setName] = useState(customer?.name ?? '');
+  const [nickname, setNickname] = useState(customer?.nickname_address ?? '');
+  const [limit, setLimit] = useState(customer?.credit_limit_centavos == null ? '' : centavosToInput(customer.credit_limit_centavos));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const save = async (event) => {
@@ -26,15 +27,15 @@ function NewCustomerModal({ onClose, onSaved }) {
     }
     setBusy(true); setError(null);
     try {
-      const { data } = await api('/api/customers', {
-        method: 'POST',
+      const { data } = await api(customer ? `/api/customers/${customer.id}` : '/api/customers', {
+        method: customer ? 'PATCH' : 'POST',
         body: { name: name.trim(), nickname_address: nickname.trim(), credit_limit_centavos },
       });
       onSaved(data);
     } catch (e) { setError(e.message); setBusy(false); }
   };
   return (
-    <Modal title="Add customer to Utang list" onClose={onClose}
+    <Modal title={customer ? `Edit ${customer.name}` : 'Add customer to Utang list'} onClose={onClose}
       footer={<><button className="btn btn-outline btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
         <button className="btn btn-primary" form="new-customer-form" disabled={busy}>{busy && <Spin />}Save customer</button></>}>
       <form id="new-customer-form" onSubmit={save}>
@@ -51,7 +52,10 @@ function NewCustomerModal({ onClose, onSaved }) {
 }
 
 export default function Utang() {
-  const store = useAuth()?.profile?.store_name ?? 'tindahan';
+  const auth = useAuth();
+  const store = auth?.profile?.store_name ?? 'tindahan';
+  const [editing, setEditing] = useState(false);
+  const [showPaid, setShowPaid] = useState(false);
   const [reminding, setReminding] = useState(false);
   const customers = useFetch(() => api('/api/customers'), []);
   const [selectedId, setSelectedId] = useState('');
@@ -61,7 +65,7 @@ export default function Utang() {
   const [showRemove, setShowRemove] = useState(false);
   const [removeBusy, setRemoveBusy] = useState(false);
   const [removeError, setRemoveError] = useState(null);
-  const [paying, setPaying] = useState(null);
+  const [paying, setPaying] = useState(null);   // { balance_centavos, sale: one sale, or null for everything they owe }
   const [amount, setAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [paymentBusy, setPaymentBusy] = useState(false);
@@ -79,9 +83,9 @@ export default function Utang() {
     setDetailOpen(true);
     customers.reload();
   };
-  const openPayment = (sale) => {
-    setPaying(sale);
-    setAmount(centavosToInput(sale.balance_centavos));
+  const openPayment = (sale, balance_centavos) => {
+    setPaying({ sale, balance_centavos });
+    setAmount(centavosToInput(balance_centavos));
     setPaymentMethod('cash');
     setPaymentError(null);
     setPaymentUnknown(false);
@@ -98,7 +102,7 @@ export default function Utang() {
     try {
       await api(`/api/customers/${selected.id}/payments`, {
         method: 'POST',
-        body: { sale_id: paying.id, amount_centavos, payment_method: paymentMethod, idempotency_key: paymentKey.current },
+        body: { ...(paying.sale ? { sale_id: paying.sale.id } : {}), amount_centavos, payment_method: paymentMethod, idempotency_key: paymentKey.current },
       });
       setPaying(null);
       detail.reload();
@@ -119,6 +123,8 @@ export default function Utang() {
     finally { setRemoveBusy(false); }
   };
   const sales = detail.data?.data.sales ?? [];
+  const unpaid = sales.filter((sale) => sale.balance_centavos > 0);
+  const paid = sales.filter((sale) => sale.balance_centavos <= 0);
   const people = customers.data?.data ?? [];
   const query = search.trim().toLowerCase();
   const matches = query ? people.filter((row) => `${row.name} ${row.nickname_address ?? ''}`.toLowerCase().includes(query)) : people;
@@ -154,7 +160,7 @@ export default function Utang() {
               <div className="divide-y divide-base-300 border-t border-base-300">
                 {matches.map((customer) => (
                   <button key={customer.id} type="button" className={`utang-person${selected?.id === customer.id ? ' is-selected' : ''}`} aria-pressed={selected?.id === customer.id}
-                    onClick={() => { setSelectedId(customer.id); setDetailOpen(true); }}>
+                    onClick={() => { setSelectedId(customer.id); setDetailOpen(true); setShowPaid(false); }}>
                     <span className="flex items-center justify-between gap-2"><strong className="truncate">{customer.name}</strong>
                       <span className={`font-semibold tabular-nums${customer.outstanding_centavos > 0 ? ' text-error' : ''}`}>{customer.outstanding_centavos > 0 ? pesos(customer.outstanding_centavos) : 'Paid'}</span></span>
                     {customer.nickname_address && <span className="block truncate text-sm text-base-content/70">{customer.nickname_address}</span>}
@@ -179,10 +185,14 @@ export default function Utang() {
                       <div className="sm:text-right"><div className="text-sm text-base-content/70">Still owes</div>
                         <strong className={`text-3xl tabular-nums${detail.data.data.customer.outstanding_centavos > 0 ? ' text-error' : ''}`}>{pesos(detail.data.data.customer.outstanding_centavos)}</strong></div>
                       {detail.data.data.customer.outstanding_centavos > 0 && (
+                        <button className="btn btn-primary" onClick={() => openPayment(null, detail.data.data.customer.outstanding_centavos)}><HandCoins className="size-4" aria-hidden="true" />Record payment</button>
+                      )}
+                      {detail.data.data.customer.outstanding_centavos > 0 && (
                         <button className="btn btn-outline btn-primary" onClick={() => setReminding(true)}><MessageSquareText className="size-4" aria-hidden="true" />Send reminder</button>
                       )}
+                      {auth?.isOwner && <button className="btn btn-outline" onClick={() => setEditing(true)} aria-label={`Edit ${selected.name}`}><Pencil className="size-4" aria-hidden="true" />Edit</button>}
                       {detail.data.data.customer.outstanding_centavos === 0 && (
-                        <button className="btn btn-sm btn-outline btn-error" onClick={() => { setRemoveError(null); setShowRemove(true); }}
+                        <button className="btn btn-outline btn-error" onClick={() => { setRemoveError(null); setShowRemove(true); }}
                           aria-label={`Remove ${selected.name} from Utang list`}>
                           <Trash2 className="size-4" aria-hidden="true" />Remove
                         </button>
@@ -191,10 +201,11 @@ export default function Utang() {
                   </div>
                 </div>
                 <div className="card border border-base-300 bg-base-100">
-                  <div className="border-b border-base-300 px-4 py-3"><strong>Unpaid sales and payment history</strong></div>
-                  {sales.length === 0 ? <Empty>This customer has no outstanding Utang.</Empty> : (
+                  <div className="border-b border-base-300 px-4 py-3"><strong>Unpaid sales</strong></div>
+                  {unpaid.length === 0 && <Empty>This customer has no unpaid Utang.</Empty>}
+                  {(unpaid.length > 0 || showPaid) && (
                     <div className="divide-y divide-base-300">
-                      {sales.map((sale) => (
+                      {[...unpaid, ...(showPaid ? paid : [])].map((sale) => (
                         <article key={sale.id} className="p-4">
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div><strong>{sale.txn_no}</strong><div className="text-sm text-base-content/70">{formatDateTime(sale.created_at)} · {sale.cashier?.full_name ?? 'Cashier'}</div></div>
@@ -208,7 +219,7 @@ export default function Utang() {
                           </ul>
                           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-base-200 pt-2 text-sm">
                             <span>Total {pesos(sale.total_centavos)} · Paid {pesos(sale.paid_centavos)}</span>
-                            {sale.balance_centavos > 0 && <button className="btn btn-primary" onClick={() => openPayment(sale)}>Record payment</button>}
+                            {sale.balance_centavos > 0 ? unpaid.length > 1 && <button className="btn btn-sm btn-outline btn-primary" onClick={() => openPayment(sale, sale.balance_centavos)}>Pay only this sale</button> : <span className="badge inventory-status-in">Paid</span>}
                           </div>
                           {sale.payments.length > 0 && <div className="mt-2 space-y-1">
                             {sale.payments.map((payment) => <div key={payment.id} className="flex justify-between text-sm text-base-content/70">
@@ -220,6 +231,8 @@ export default function Utang() {
                       ))}
                     </div>
                   )}
+                  {paid.length > 0 && <div className="border-t border-base-300 p-3 text-center">
+                    <button type="button" className="btn btn-ghost" aria-expanded={showPaid} onClick={() => setShowPaid((shown) => !shown)}>{showPaid ? 'Hide paid sales' : `Show ${paid.length} paid ${paid.length === 1 ? 'sale' : 'sales'}`}</button></div>}
                 </div>
               </>
             )}
@@ -227,7 +240,8 @@ export default function Utang() {
         </div>
       )}
       {reminding && selected && detail.data && <UtangReminder customer={selected} store={store} balance={detail.data.data.customer.outstanding_centavos} onClose={() => setReminding(false)} />}
-      {showNew && <NewCustomerModal onClose={() => setShowNew(false)} onSaved={createCustomer} />}
+      {showNew && <CustomerModal onClose={() => setShowNew(false)} onSaved={createCustomer} />}
+      {editing && selected && <CustomerModal customer={selected} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); customers.reload(); }} />}
       {showRemove && selected && (
         <Modal title="Remove customer from Utang list" onClose={() => !removeBusy && setShowRemove(false)}
           footer={<><button className="btn btn-outline btn-secondary" onClick={() => setShowRemove(false)} disabled={removeBusy}>Cancel</button>
@@ -242,7 +256,8 @@ export default function Utang() {
           footer={<><button className="btn btn-outline btn-secondary" onClick={() => setPaying(null)} disabled={paymentBusy || paymentUnknown}>Cancel</button>
             <button className="btn btn-primary" form="credit-payment-form" disabled={paymentBusy}>{paymentBusy && <Spin />}{paymentUnknown ? 'Retry same payment' : 'Save payment'}</button></>}>
           <form id="credit-payment-form" onSubmit={recordPayment}>
-            <p className="text-sm text-base-content/60">Sale {paying.txn_no} · Remaining Utang {pesos(paying.balance_centavos)}</p>
+            <p className="mb-3">{paying.sale ? <>Sale {paying.sale.txn_no} still has <strong>{pesos(paying.balance_centavos)}</strong> to pay.</>
+              : <>They owe <strong>{pesos(paying.balance_centavos)}</strong> in all.{unpaid.length > 1 && ' The payment goes to the oldest sale first.'}</>}</p>
             {paymentError && <div role="alert" className="alert alert-error mb-3">{paymentError}</div>}
             {paymentUnknown && <div role="status" className="alert alert-warning mb-3">We are not sure if this payment was saved. Press “Retry same payment”. It will never be saved twice.</div>}
             <label className="label-text mb-1 block font-medium" htmlFor="hulog-amount">Payment amount (₱)</label>

@@ -4,12 +4,13 @@ import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { isAmbiguous } from '../lib/checkout.js';
 import { useDebounced, useFetch } from '../lib/hooks.js';
-import { addCustomItem, addProduct, setQty, removeLine, cartTotal, cartCount, toCheckoutItems } from '../lib/cart.js';
+import { addCustomItem, addProduct, refreshCart, setQty, removeLine, cartTotal, cartCount, toCheckoutItems } from '../lib/cart.js';
 import { pesos, parsePesos, centavosToInput } from '../lib/money.js';
 import { categoryColor } from '../lib/categoryColor.js';
 import { sway } from '../lib/sway.js';
 import { productImageUrl } from '../lib/productImages.js';
 import { findByBarcode, loadCustomers, loadProducts, searchProducts } from '../lib/offlineCatalog.js';
+import { clearDraft, readDraft, saveDraft } from '../lib/orderDraft.js';
 import { saveOfflineSale } from '../lib/offlineSales.js';
 import { isOffline } from '../lib/connection.js';
 import { formatDay, todayYmd } from '../lib/format.js';
@@ -56,6 +57,8 @@ export default function POS() {
   const { profile } = useAuth();
   const storageKey = profile?.id ? `che-tindahan:pending-checkout:${profile.id}` : null;
   const [restoredAttempt] = useState(() => readPendingAttempt(storageKey));
+  // An order that was started and not finished, for example to look something up on another page.
+  const [draft] = useState(() => (restoredAttempt ? null : readDraft(profile?.id)));
   const [search, setSearch] = useState('');
   const q = useDebounced(search, 250);
   const [category, setCategory] = useState('');
@@ -76,10 +79,10 @@ export default function POS() {
   const categories = useFetch(() => api('/api/product-categories'), []);
   const customers = useFetch(loadCustomers, []);
 
-  const [cart, setCart] = useState(restoredAttempt?.cart ?? []);
-  const [cashText, setCashText] = useState(restoredAttempt?.cashText ?? '');
-  const [paymentMethod, setPaymentMethod] = useState(restoredAttempt?.paymentMethod ?? 'cash');
-  const [customerId, setCustomerId] = useState(restoredAttempt?.customerId ?? '');
+  const [cart, setCart] = useState(restoredAttempt?.cart ?? draft?.cart ?? []);
+  const [cashText, setCashText] = useState(restoredAttempt?.cashText ?? draft?.cashText ?? '');
+  const [paymentMethod, setPaymentMethod] = useState(restoredAttempt?.paymentMethod ?? draft?.paymentMethod ?? 'cash');
+  const [customerId, setCustomerId] = useState(restoredAttempt?.customerId ?? draft?.customerId ?? '');
   const [qtyDraft, setQtyDraft] = useState(null);   // { id, text } while a quantity box is blank or 0
   const [orderVisible, setOrderVisible] = useState(false);
   const orderRef = useRef(null);
@@ -105,6 +108,21 @@ export default function POS() {
   const attempt = useRef(restoredAttempt); // Persist the exact payload while the outcome is unknown.
   const inFlight = useRef(false);    // blocks double-clicks even before React re-renders
   const searchRef = useRef(null);
+
+  // Keep the order while it is being made. An unfinished checkout is kept separately, with its own key.
+  useEffect(() => {
+    if (phase === 'idle' && cart.length) saveDraft(profile?.id, { cart, cashText, paymentMethod, customerId });
+    else if (phase === 'done' || (phase === 'idle' && !cart.length)) clearDraft(profile?.id);
+  }, [phase, cart, cashText, paymentMethod, customerId, profile?.id]);
+  const toRefresh = useRef(Boolean(draft));
+  useEffect(() => {
+    if (!toRefresh.current || !products.data || q || category) return;
+    toRefresh.current = false;
+    const fresh = refreshCart(cart, products.data.data);
+    setCart(fresh.cart);
+    if (fresh.gone.length) setMessage({ kind: 'warning', text: `Removed from the order because it is out of stock: ${fresh.gone.join(', ')}.` });
+    else if (fresh.changed) setMessage({ kind: 'warning', text: 'A price or the stock changed since you started this order. Check the items and the total.' });
+  }, [products.data, q, category, cart]);
 
   // Sales made without internet were just uploaded: show the real stock and Utang again.
   const reloadProducts = products.reload;
