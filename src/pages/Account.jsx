@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { DEMO, DEMO_MESSAGE } from '../demo/mode.js';
 import { api } from '../lib/api.js';
 import { supabase } from '../lib/supabase.js';
@@ -118,6 +119,10 @@ export default function Account() {
       </section>
       <PinCard isOwner={isOwner} />
       {isOwner && <ChangePassword />}
+      <p className="flex flex-wrap gap-x-6 text-sm">
+        <Link className="link inline-flex min-h-11 items-center" to="/rules" state={{ from: '/account' }}>User agreement</Link>
+        <Link className="link inline-flex min-h-11 items-center" to="/privacy" state={{ from: '/account' }}>Privacy for customers</Link>
+      </p>
     </div>
   );
 }

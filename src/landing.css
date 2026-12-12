@@ -127,6 +127,7 @@
 .lp-privacy-contact { margin-top: 2.5rem; padding: 1.25rem; border-radius: .75rem; background: var(--leaf-tint); }
 .lp .lp-privacy-contact h2 { margin-top: 0; }
 .lp-privacy-contact a { display: inline-block; padding-block: .5rem; color: var(--leaf); font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
+.lp-privacy-other { display: inline-block; margin-top: 1rem; padding-block: .625rem; color: var(--leaf); font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
 .lp-privacy-date { margin-top: 1.5rem; color: var(--ink-soft); font-size: 1rem; }
 .lp-language { display: flex; gap: .5rem; }
 .lp-language button { min-height: 2.75rem; padding-inline: 1rem; border: 1px solid var(--line-strong); border-radius: .5rem; font-weight: 600; cursor: pointer; }

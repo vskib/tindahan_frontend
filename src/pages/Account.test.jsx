@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../lib/supabase.js', () => ({ supabase: { auth: { updateUser: vi.fn() } } }));
 vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: () => globalThis.__auth }));
@@ -19,7 +20,7 @@ const setAuth = (role) => {
 describe('Account permissions', () => {
   it('explains owner access and identifies the signed-in role', () => {
     setAuth('owner');
-    render(<Account />);
+    render(<MemoryRouter><Account /></MemoryRouter>);
     expect(screen.getByText('Store permissions')).toBeInTheDocument();
     expect(screen.getByText('Manage products and inventory')).toBeInTheDocument();
     expect(screen.getByText('View all sales and store reports')).toBeInTheDocument();
@@ -30,7 +31,7 @@ describe('Account permissions', () => {
 
   it('explains cashier access without showing owner staff controls', () => {
     setAuth('cashier');
-    render(<Account />);
+    render(<MemoryRouter><Account /></MemoryRouter>);
     expect(screen.getByText('Process sales and print receipts')).toBeInTheDocument();
     expect(screen.getByText(/^View your own sales history/)).toBeInTheDocument();
     expect(screen.getByText('Your role')).toBeInTheDocument();

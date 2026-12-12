@@ -58,9 +58,10 @@ export default function Login() {
         <Link to="/forgot-password" state={{ email }}>Forgot password?</Link></div>
         {rememberMe && <p className="login-remember-note">You will stay signed in here. If your browser asks to save the password, choose Save. Use this only on your own device.</p>}
         <button className="btn btn-primary login-submit" disabled={busy}>{busy && <Spin />}Sign in</button>
+        <p className="login-agree">By signing in, you agree to the <Link to="/rules" state={{ from: '/login' }}>user agreement</Link>.</p>
       </form>
       <div className="login-form-footer">No account yet? Ask the store owner to add you.</div>
-      <Link className="login-privacy" to="/privacy">Privacy</Link>
+      <Link className="login-privacy" to="/privacy" state={{ from: '/login' }}>Privacy</Link>
     </AuthShell>
   );
 }
