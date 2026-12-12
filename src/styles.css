@@ -268,6 +268,11 @@
 .pos-product-stock { max-width: 48%; flex-shrink: 0; white-space: nowrap; text-align: center; }
 .pos-cart-panel { position: sticky; top: 5.5rem; display: flex; min-width: 0; height: min(700px, calc(100dvh - 12rem)); min-height: 0; flex-direction: column; overflow: hidden; }
 .pos-cart-header { flex: none; }
+.pos-order { scroll-margin-top: 4.75rem; }
+.app-shell .pos-order:focus { outline: none; }
+.pos-order-bar { position: fixed; right: .75rem; bottom: calc(72px + env(safe-area-inset-bottom)); left: .75rem; z-index: 20; display: grid; gap: .5rem; }
+.app-shell .pos-order-bar .btn { min-height: 3.25rem; padding-inline: 1rem; font-size: 1rem; box-shadow: 0 6px 20px rgb(15 23 42 / .25); }
+.pos-order-bar .alert { box-shadow: 0 4px 14px rgb(15 23 42 / .18); }
 .pos-cart-items { min-height: 0; flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; }
 .pos-cart-items > .text-center { padding-block: .5rem; }
 .pos-cart-items .table { width: 100%; }

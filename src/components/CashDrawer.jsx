@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Banknote, RefreshCw } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -16,12 +16,21 @@ export default function CashDrawer() {
   const [countedText, setCountedText] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  // Unsaved keystrokes per field (0 = none), so background refreshes never overwrite what someone is typing.
+  const edits = useRef({ opening_cash_centavos: 0, counted_cash_centavos: 0 });
   const data = drawer.data?.data;
+
+  // Unsaved amounts belong to one day and one user; do not carry them over.
+  useEffect(() => {
+    edits.current = { opening_cash_centavos: 0, counted_cash_centavos: 0 };
+  }, [today, profile?.id]);
 
   useEffect(() => {
     if (!data) return;
-    setOpeningText(centavosToInput(data.opening_cash_centavos ?? 0));
-    setCountedText(data.counted_cash_centavos == null ? '' : centavosToInput(data.counted_cash_centavos));
+    if (!edits.current.opening_cash_centavos) setOpeningText(centavosToInput(data.opening_cash_centavos ?? 0));
+    if (!edits.current.counted_cash_centavos) {
+      setCountedText(data.counted_cash_centavos == null ? '' : centavosToInput(data.counted_cash_centavos));
+    }
   }, [data]);
 
   useEffect(() => {
@@ -36,6 +45,7 @@ export default function CashDrawer() {
 
   const save = async (event, field, value) => {
     event.preventDefault();
+    const savedEdit = edits.current[field];
     setSaving(true);
     setSaveError(null);
     try {
@@ -43,6 +53,7 @@ export default function CashDrawer() {
         method: 'PUT',
         body: { [field]: value },
       });
+      if (edits.current[field] === savedEdit) edits.current[field] = 0;   // unless typed in again while saving
       drawer.reload();
     } catch (error) {
       setSaveError(error.message);
@@ -73,7 +84,7 @@ export default function CashDrawer() {
             <label htmlFor="opening-cash" className="text-sm font-medium">Opening cash / panukli float (₱)</label>
             <div className="flex gap-2">
               <input id="opening-cash" className="input input-bordered min-w-0 flex-1 tabular-nums" inputMode="decimal" placeholder="500.00"
-                value={openingText} onChange={(event) => setOpeningText(event.target.value)} />
+                value={openingText} onChange={(event) => { edits.current.opening_cash_centavos += 1; setOpeningText(event.target.value); }} />
               <button className="btn btn-primary" type="submit" disabled={saving || openingAmount == null}>Save</button>
             </div>
           </form>
@@ -92,7 +103,7 @@ export default function CashDrawer() {
               <label htmlFor="counted-cash" className="text-sm font-medium">End-of-day cash count · Sarado ng Kaha</label>
               <div className="flex gap-2">
                 <input id="counted-cash" className="input input-bordered min-w-0 flex-1 tabular-nums" inputMode="decimal" placeholder="Actual cash counted"
-                  value={countedText} onChange={(event) => setCountedText(event.target.value)} />
+                  value={countedText} onChange={(event) => { edits.current.counted_cash_centavos += 1; setCountedText(event.target.value); }} />
                 <button className="btn btn-outline btn-primary" type="submit" disabled={saving || countedAmount == null}>Save</button>
               </div>
               {balanceLabel && <strong className={`text-sm tabular-nums ${variance === 0 ? 'text-success' : variance > 0 ? 'text-primary' : 'text-error'}`}>

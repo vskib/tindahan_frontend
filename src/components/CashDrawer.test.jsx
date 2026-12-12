@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
@@ -49,5 +49,29 @@ describe('CashDrawer', () => {
       expect.objectContaining({ method: 'PUT', body: { opening_cash_centavos: 15000 } }),
     ));
     expect(screen.getByText(/GCash \/ Maya sales/)).toHaveTextContent('₱40.00');
+  });
+
+  it('keeps unsaved typing when the drawer refreshes in the background', async () => {
+    let record = { opening_cash_centavos: 10000, counted_cash_centavos: null, expected_cash_centavos: 10000 };
+    apiMock.mockImplementation(async (_path, options = {}) => {
+      if (options.method === 'PUT') record = { ...record, ...options.body };
+      return { data: { ...record } };
+    });
+    render(<CashDrawer />);
+    const opening = await screen.findByDisplayValue('100.00');
+    const counted = screen.getByLabelText('End-of-day cash count · Sarado ng Kaha');
+    const user = userEvent.setup();
+    await user.type(counted, '123');
+
+    // Another sale and another device's opening cash arrive while the count is being typed.
+    record = { ...record, opening_cash_centavos: 20000, expected_cash_centavos: 25000 };
+    act(() => { window.dispatchEvent(new Event('cash-drawer-update')); });
+    expect(await screen.findByText('₱250.00')).toBeInTheDocument();
+    expect(counted).toHaveValue('123');
+    await waitFor(() => expect(opening).toHaveValue('200.00'));
+
+    // Once saved, the field follows the stored value again.
+    await user.click(screen.getAllByRole('button', { name: 'Save' })[1]);
+    await waitFor(() => expect(counted).toHaveValue('123.00'));
   });
 });

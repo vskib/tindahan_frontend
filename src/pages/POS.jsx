@@ -67,6 +67,9 @@ export default function POS() {
   const [cashText, setCashText] = useState(restoredAttempt?.cashText ?? '');
   const [paymentMethod, setPaymentMethod] = useState(restoredAttempt?.paymentMethod ?? 'cash');
   const [customerId, setCustomerId] = useState(restoredAttempt?.customerId ?? '');
+  const [qtyDraft, setQtyDraft] = useState(null);   // { id, text } while a quantity box is blank or 0
+  const [orderVisible, setOrderVisible] = useState(false);
+  const orderRef = useRef(null);
   const [customOpen, setCustomOpen] = useState(false);
   const [customName, setCustomName] = useState('');
   const [customAmount, setCustomAmount] = useState('');
@@ -94,7 +97,9 @@ export default function POS() {
   const total = cartTotal(cart);
   const cash = parsePesos(cashText);
   const enough = paymentMethod !== 'cash' || (cash !== null && cash >= total);
-  const selectedCustomerId = customerId || customers.data?.data?.[0]?.id || '';
+  // Never fall back to another customer: the cashier must choose who is charged.
+  const selectedCustomer = (customers.data?.data ?? []).find((customer) => customer.id === customerId) ?? null;
+  const selectedCustomerId = selectedCustomer?.id ?? '';
   const canPay = cart.length > 0 && enough && (paymentMethod !== 'utang' || Boolean(selectedCustomerId)) && phase === 'idle';
 
   const saveAttempt = (value) => {
@@ -134,6 +139,13 @@ export default function POS() {
       ? `Only ${l.stock} bundles of ${l.name} remain in stock.`
       : `Only ${l.stock} ${l.name} remain in stock.` });
     setCart((c) => setQty(c, l.product_id, qty));
+  };
+  const typeQty = (l, text) => {
+    if (!/^\d*$/.test(text)) return;
+    const qty = Number(text);
+    if (qty < 1) { setQtyDraft({ id: l.product_id, text }); return; }   // keep the last quantity until a new one is typed
+    setQtyDraft(null);
+    changeQty(l, qty);
   };
   const toggleFavorite = (productId) => {
     setFavorites((current) => {
@@ -195,6 +207,19 @@ export default function POS() {
   useEffect(() => () => {
     if (scannerStatusTimer.current) window.clearTimeout(scannerStatusTimer.current);
   }, []);
+
+  // On phones the order sits below the catalog, so a bottom bar stands in for it until it scrolls into view.
+  useEffect(() => {
+    if (!orderRef.current || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(([entry]) => setOrderVisible(entry.isIntersecting), { rootMargin: '0px 0px -140px 0px' });
+    observer.observe(orderRef.current);
+    return () => observer.disconnect();
+  }, []);
+  const viewOrder = () => {
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    orderRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    orderRef.current?.focus({ preventScroll: true });
+  };
 
   const onSearchKey = async (e) => {
     if (e.key !== 'Enter' || !search.trim() || locked) return;
@@ -300,9 +325,15 @@ export default function POS() {
     } finally { setChecking(false); }
   }
 
+  // Every order starts on Cash with no customer, so one sale's Utang details never reach the next.
+  const resetOrder = () => {
+    setCart([]); setCashText(''); setMessage(null); setQtyDraft(null);
+    setPaymentMethod('cash'); setCustomerId('');
+  };
   const nextCustomer = () => {
     clearAttempt();
-    setCart([]); setCashText(''); setReceipt(null); setMessage(null); setPhase('idle');
+    resetOrder(); setReceipt(null); setPhase('idle');
+    customers.reload();   // Utang balances may have changed
     searchRef.current?.focus();
   };
 
@@ -395,7 +426,7 @@ export default function POS() {
         </div>
       </section>
 
-      <aside className="col-span-12 lg:col-span-4" aria-label="Current order">
+      <aside ref={orderRef} tabIndex={-1} className="pos-order col-span-12 lg:col-span-4" aria-label="Current order">
         <div className="pos-cart-panel card border border-base-300 bg-base-100 shadow-sm">
           <div className="pos-cart-header flex items-center justify-between border-b border-base-300 px-4 py-2">
             <strong className="text-base">Current order</strong>
@@ -416,8 +447,8 @@ export default function POS() {
                       <td style={{ width: 150 }}>
                         {l.custom ? <span className="block text-center tabular-nums">1</span> : <div className="join">
                           <button type="button" className="pos-quantity-step btn btn-outline join-item" aria-label={`Decrease ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty - 1)}><Minus className="size-4" aria-hidden="true" /></button>
-                          <input className="pos-quantity-input input input-bordered join-item text-center" inputMode="numeric" aria-label={`Quantity of ${l.name}`} value={l.qty} disabled={locked}
-                            onChange={(e) => changeQty(l, parseInt(e.target.value, 10))} />
+                          <input className="pos-quantity-input input input-bordered join-item text-center" inputMode="numeric" aria-label={`Quantity of ${l.name}`} value={qtyDraft?.id === l.product_id ? qtyDraft.text : l.qty} disabled={locked}
+                            onChange={(e) => typeQty(l, e.target.value)} onBlur={() => setQtyDraft(null)} />
                           <button type="button" className="pos-quantity-step btn btn-outline join-item" aria-label={`Increase ${l.name}`} disabled={locked} onClick={() => changeQty(l, l.qty + 1)}><Plus className="size-4" aria-hidden="true" /></button>
                         </div>}
                       </td>
@@ -466,7 +497,10 @@ export default function POS() {
                 Accept <strong className="tabular-nums">{pesos(total)}</strong> through GCash / Maya, then complete the sale.
               </div>}
               {paymentMethod === 'utang' && <div className="space-y-2 rounded-lg bg-warning/10 p-3">
-                <label className="label-text block font-medium" htmlFor="utang-customer">Customer to charge to Utang</label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="label-text block font-medium" htmlFor="utang-customer">Utang customer</label>
+                  <button type="button" className="btn btn-sm btn-outline btn-primary shrink-0" disabled={locked} onClick={() => setNewCustomerOpen(true)}>Add customer</button>
+                </div>
                 {customers.error && <ErrorAlert error={customers.error} onRetry={customers.reload} />}
                 <select id="utang-customer" className="select select-bordered w-full" value={selectedCustomerId}
                   disabled={locked || customers.loading} onChange={(e) => setCustomerId(e.target.value)}>
@@ -475,10 +509,10 @@ export default function POS() {
                     {customer.name} · Utang {pesos(customer.outstanding_centavos)}
                   </option>)}
                 </select>
-                {(customers.data?.data ?? []).length === 0 && <div className="text-sm">No customers on the Utang list yet.
-                  <button type="button" className="btn btn-sm btn-outline btn-primary ms-2" onClick={() => setNewCustomerOpen(true)}>Add customer</button>
-                </div>}
-                <div className="text-sm">Add <strong className="tabular-nums">{pesos(total)}</strong> to this customer’s Utang balance.</div>
+                <div className="text-sm">{selectedCustomer
+                  ? <>Add <strong className="tabular-nums">{pesos(total)}</strong> to <strong>{selectedCustomer.name}</strong>’s Utang balance.</>
+                  : customers.data && customers.data.data.length === 0 ? 'No customers on the Utang list yet.'
+                    : 'Choose a customer to complete this sale.'}</div>
               </div>}
 
               {message && <div className={`pos-message alert alert-${message.kind === 'danger' ? 'error' : message.kind} mt-2 mb-0`} role="alert" aria-live="polite">{message.text}</div>}
@@ -494,7 +528,7 @@ export default function POS() {
                 </div>
               )}
               {phase === 'idle' && cart.length > 0 && (
-                <button className="btn btn-ghost btn-sm text-base-content/60 w-full mt-1" onClick={() => { setCart([]); setCashText(''); setMessage(null); }}>Clear all items</button>
+                <button className="btn btn-ghost btn-sm text-base-content/60 w-full mt-1" onClick={resetOrder}>Clear all items</button>
               )}
             </div>
             {phase !== 'unknown' && (
@@ -505,6 +539,18 @@ export default function POS() {
           </div>
         </div>
       </aside>
+
+      {!orderVisible && (cart.length > 0 || message) && (
+        <div className="pos-order-bar lg:hidden">
+          {message && <div className={`alert alert-${message.kind === 'danger' ? 'error' : message.kind}`} aria-hidden="true">{message.text}</div>}
+          {cart.length > 0 && (
+            <button type="button" className="btn btn-primary w-full justify-between" onClick={viewOrder}>
+              <span className="tabular-nums">{cartCount(cart)} {cartCount(cart) === 1 ? 'item' : 'items'} · {pesos(total)}</span>
+              <span>View order</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {phase === 'done' && receipt && (
         <Modal title="Sale complete" dismissible={false} onClose={nextCustomer}
