@@ -66,6 +66,23 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
   useEffect(() => {
     if (initialBarcode) setF((current) => ({ ...current, barcode: initialBarcode }));
   }, [initialBarcode]);
+  // Look for the same product while the name is typed. Saving checks again, so a failed lookup is fine.
+  const [sameName, setSameName] = useState(null);
+  const typedName = f.name.trim();
+  const lookupSize = f.saleMode === 'bundle' ? f.packSize.trim() : '';
+  useEffect(() => {
+    setSameName(null);
+    if (!typedName || (f.saleMode === 'bundle' && !/^\d{1,4}$/.test(lookupSize))) return undefined;
+    let current = true;
+    const timer = window.setTimeout(async () => {
+      const query = new URLSearchParams({ name: typedName, sale_mode: f.saleMode, ...(lookupSize && { pack_size: lookupSize }), ...(product && { except: product.id }) });
+      try {
+        const { data } = await api(`/api/products/by-name?${query}`);
+        if (current) setSameName(data?.message ?? null);
+      } catch { /* no internet */ }
+    }, 400);
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [typedName, f.saleMode, lookupSize, product]);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
   const intOk = (s) => /^\d{1,7}$/.test(s.trim());
 
@@ -95,7 +112,7 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
     if (busy) return;
     const { e, price, cost } = validate();
     setErrors(e); setFormError(null);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length || sameName) return;
     setBusy(true);
     let uploadedPath = null;
     try {
@@ -124,6 +141,7 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
       if (err.code === 'DUPLICATE_BARCODE') {
         setErrors({ barcode: err.message });
       }
+      else if (err.code === 'DUPLICATE_NAME') setSameName(err.message);
       else if (err.fields?.length) {
         setErrors(Object.fromEntries(err.fields.map((x) => [FIELD_MAP[x.path] ?? x.path, x.message])));
         setFormError('Some details need fixing. Look for the red text below.');
@@ -145,7 +163,8 @@ function ProductForm({ product, categoryOptions, onSaved, onClose, initialBarcod
         <button className="btn btn-primary" form="product-form" disabled={busy}>{busy && <Spin />}Save</button></>}>
       <form id="product-form" onSubmit={submit} noValidate>
         {formError && <div className="alert alert-error">{formError}</div>}
-        <Field id="name" error={errors.name} label="Product name"><input id="name" className={cls('name')} value={f.name} onChange={set('name')} /></Field>
+        <Field id="name" error={sameName ?? errors.name} label="Product name"><input id="name" className={`input input-bordered w-full ${sameName || errors.name ? 'input-error' : ''}`} value={f.name}
+          onChange={(e) => { set('name')(e); setErrors((previous) => ({ ...previous, name: undefined })); }} /></Field>
         <Field id="barcode" error={errors.barcode} label="Barcode / SKU (optional)"><div className="flex gap-2">
           <input id="barcode" className={cls('barcode')} value={f.barcode} onChange={(e) => setBarcode(e.target.value)} />
           <button type="button" className="btn btn-outline btn-primary btn-square shrink-0" aria-label="Scan barcode with the camera" title="Scan barcode with the camera" onClick={() => setScanning(true)}><Camera className="size-5" aria-hidden="true" /></button>

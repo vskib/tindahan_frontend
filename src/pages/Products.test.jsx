@@ -100,3 +100,30 @@ it('uses the category already there when it is typed again', async () => {
   await waitFor(() => expect(posted('/api/products')).toEqual([expect.objectContaining({ category: 'Snacks' })]));
   expect(posted('/api/product-categories')).toEqual([]);
 });
+
+it('warns while typing a name that is already there, and does not save it again', async () => {
+  const user = await withCategories();
+  const message = 'You already have “Egg Large”. Edit that product instead, or use a different name.';
+  apiMock.mockImplementation(async (path) => (path.includes('by-name') ? { data: new URLSearchParams(path.split('?')[1]).get('name') === 'egg large' ? { message } : null } : { data: [], total: 0 }));
+  apiMock.mockClear();
+  await user.clear(screen.getByLabelText('Product name'));
+  await user.type(screen.getByLabelText('Product name'), 'egg large');
+  expect(await screen.findByText(message)).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(posted('/api/products')).toEqual([]);
+  await user.type(screen.getByLabelText('Product name'), ' brown');
+  expect(screen.queryByText(message)).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(posted('/api/products')).toHaveLength(1));
+});
+
+it('shows the server’s answer when the name was not caught while typing', async () => {
+  const user = await withCategories();
+  apiMock.mockImplementation(async (path, options) => {
+    if (options?.method === 'POST') throw Object.assign(new Error('You already have “Egg”.'), { code: 'DUPLICATE_NAME' });
+    return { data: null };
+  });
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('You already have “Egg”.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+});
