@@ -70,7 +70,7 @@ function scrollToSection(event, id) {
 
 const SectionLink = ({ to, children, ...props }) => <a href={`#${to}`} onClick={(event) => scrollToSection(event, to)} {...props}>{children}</a>;
 
-function DemoCheckout() {
+function DemoCheckout({ onTryDemo }) {
   const [cart, setCart] = useState({});
   const [cashReceived, setCashReceived] = useState('');
   const [saleComplete, setSaleComplete] = useState(false);
@@ -120,7 +120,7 @@ function DemoCheckout() {
             <div key={product.id}><span>{cart[product.id]} × {product.name}</span><span>{formatPeso(product.price * cart[product.id])}</span></div>
           ))}
           {!lines.length && (saleComplete
-            ? <p className="lp-order-done" role="status"><Check className="size-5" aria-hidden="true" />Demo sale complete. Salamat!</p>
+            ? <p className="lp-order-done" role="status"><Check className="size-5" aria-hidden="true" />Tapos na ang benta. Salamat!</p>
             : <p>Subukan: tap a product above to start a sale.</p>)}
         </div>
         <div className="lp-order-total"><span>Total</span><strong>{formatPeso(total)}</strong></div>
@@ -132,7 +132,7 @@ function DemoCheckout() {
         <div className="lp-order-change" aria-live="polite"><span>Sukli</span><strong>{formatPeso(Math.max(0, received - total))}</strong></div>
         <button className="lp-btn lp-btn-leaf" type="button" disabled={!canComplete} onClick={complete}>Complete sale</button>
       </div>
-      <p className="lp-demo-note">Sample only. No real sale is saved.</p>
+      <p className="lp-demo-note">Sample only, nothing is saved. To see the whole app, <button type="button" onClick={onTryDemo}>try the demo</button>.</p>
     </div>
   );
 }
@@ -217,7 +217,7 @@ export default function Landing() {
                 <button className="lp-btn lp-btn-clear" type="button" onClick={() => setChoosingDemo(true)}><Eye className="size-5" aria-hidden="true" />Try the demo</button>
               </div>
             </div>
-            <DemoCheckout />
+            <DemoCheckout onTryDemo={() => setChoosingDemo(true)} />
           </div>
         </section>
 

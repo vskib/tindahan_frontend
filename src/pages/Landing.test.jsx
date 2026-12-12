@@ -53,7 +53,7 @@ describe('Landing user guide download', () => {
 
     expect(screen.getByText('₱10.00')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Complete sale' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Demo sale complete. Salamat!');
+    expect(screen.getByRole('status')).toHaveTextContent('Tapos na ang benta. Salamat!');
   });
 
   it('offers the demo as an owner or a cashier, without an account', async () => {
@@ -62,6 +62,13 @@ describe('Landing user guide download', () => {
     await user.click(screen.getByRole('button', { name: 'Try the demo' }));
     expect(screen.getByRole('link', { name: /View as owner/ })).toHaveAttribute('href', '/?demo=owner');
     expect(screen.getByRole('link', { name: /View as cashier/ })).toHaveAttribute('href', '/?demo=cashier');
+  });
+
+  it('opens the same demo choice from the sample checkout', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><Landing /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: 'try the demo' }));
+    expect(screen.getByRole('link', { name: /View as owner/ })).toBeInTheDocument();
   });
 
   it('scrolls to landing sections without changing the HashRouter route', async () => {

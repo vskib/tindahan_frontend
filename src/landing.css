@@ -57,6 +57,7 @@
 .lp-order-change strong { font-size: 1.5rem; }
 .lp-order .lp-btn { width: 100%; }
 .lp-demo-note { margin-top: .625rem; color: #d3e2d9; font-size: .9375rem; }
+.lp-demo-note button { margin: -.5rem -.25rem; padding: .5rem .25rem; color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 
 .lp-section { padding-block: clamp(3.5rem, 8vw, 6.5rem); }
 .lp-section, #home { scroll-margin-top: 4.25rem; }
