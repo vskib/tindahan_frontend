@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
+import { DEMO, DEMO_PEOPLE } from '../demo/mode.js';
 import { clearStoredSession, setRememberSession, storedSession, supabase } from '../lib/supabase.js';
 import { api, setUnauthorizedHandler } from '../lib/api.js';
 import { checkConnection, isOffline, subscribeConnection } from '../lib/connection.js';
@@ -25,7 +26,14 @@ const rememberCashiers = (profile, email) => {
   else if (profile.role === 'owner') api('/api/users').then(({ data }) => saveStaff(data)).catch(() => { /* tried again next time */ });
 };
 
-export function AuthProvider({ children }) {
+// The demo has no account and no session. Signing out leaves it.
+const demoAuth = DEMO && {
+  status: 'ready', profile: DEMO_PEOPLE[DEMO], email: DEMO_PEOPLE[DEMO].email, message: null, isOwner: DEMO === 'owner',
+  login: async () => {}, retry: () => {}, logout: () => { window.location.href = '/'; },
+};
+export const AuthProvider = ({ children }) => (DEMO ? <Ctx.Provider value={demoAuth}>{children}</Ctx.Provider> : <StoreAuthProvider>{children}</StoreAuthProvider>);
+
+function StoreAuthProvider({ children }) {
   // status: loading | anon | ready | error
   const [state, setState] = useState({ status: 'loading', profile: null, email: null, message: null });
   const userIdRef = useRef(null);

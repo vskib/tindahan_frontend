@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Banknote, Boxes, ChartNoAxesCombined, CircleUserRound, Ellipsis, LayoutDashboard, Package, ShoppingCart, Store, WalletCards } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext.jsx';
+import DemoBar from '../demo/DemoBar.jsx';
+import { DEMO } from '../demo/mode.js';
 import OfflineBar from './OfflineBar.jsx';
 import SwitchCashier from './SwitchCashier.jsx';
 
@@ -57,7 +59,7 @@ export default function Layout() {
 
   // Keeps a copy of the app on this device, so it opens without internet. Visitors who never sign in skip the download.
   useEffect(() => {
-    if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    if (!DEMO && import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   }, []);
 
   return (
@@ -99,7 +101,7 @@ export default function Layout() {
         </div>
       </aside>
       <div className="app-content min-w-0 xl:col-start-2 xl:row-start-2">
-        <main className="app-main mx-auto w-full max-w-screen-2xl px-4 pb-24 pt-5 sm:px-6 sm:pt-6 xl:px-8 xl:pb-8"><OfflineBar /><Outlet /></main>
+        <main className="app-main mx-auto w-full max-w-screen-2xl px-4 pb-24 pt-5 sm:px-6 sm:pt-6 xl:px-8 xl:pb-8">{DEMO ? <DemoBar /> : <OfflineBar />}<Outlet /></main>
       </div>
       {moreOpen && (
         <div className="app-more-backdrop fixed inset-0 z-30 xl:hidden" aria-hidden="true" onClick={() => setMoreOpen(false)} />

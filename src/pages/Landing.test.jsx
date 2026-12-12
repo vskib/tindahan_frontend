@@ -56,6 +56,14 @@ describe('Landing user guide download', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Demo sale complete. Salamat!');
   });
 
+  it('offers the demo as an owner or a cashier, without an account', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><Landing /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: 'Try the demo' }));
+    expect(screen.getByRole('link', { name: /View as owner/ })).toHaveAttribute('href', '/?demo=owner');
+    expect(screen.getByRole('link', { name: /View as cashier/ })).toHaveAttribute('href', '/?demo=cashier');
+  });
+
   it('scrolls to landing sections without changing the HashRouter route', async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><Landing /></MemoryRouter>);

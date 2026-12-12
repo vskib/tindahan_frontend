@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, FileDown } from 'lucide-react';
+import { Check, ChevronRight, Eye, FileDown } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext.jsx';
+import Modal from '../components/Modal.jsx';
+import { demoLink } from '../demo/mode.js';
 import { categoryColor } from '../lib/categoryColor.js';
 import { sway } from '../lib/sway.js';
 import { generateUserGuidePdf } from '../utils/generateUserGuidePdf.js';
@@ -135,6 +137,18 @@ function DemoCheckout() {
   );
 }
 
+function DemoChooser({ onClose }) {
+  return (
+    <Modal title="Try the demo" onClose={onClose}>
+      <p className="mb-4">Look around a made-up store. You do not need an account, and nothing you tap is saved.</p>
+      <div className="grid gap-3">
+        <a className="demo-choice" href={demoLink('owner')}><span><strong>View as owner</strong>See sales, profit, stock, Utang and reports.</span><ChevronRight className="size-5 shrink-0" aria-hidden="true" /></a>
+        <a className="demo-choice" href={demoLink('cashier')}><span><strong>View as cashier</strong>See what a tindera uses to sell and record Utang.</span><ChevronRight className="size-5 shrink-0" aria-hidden="true" /></a>
+      </div>
+    </Modal>
+  );
+}
+
 function Screenshot({ image, alt, phoneOnly }) {
   if (phoneOnly) return <img className="lp-shot lp-shot-phone" src={`/${image}.webp`} alt={alt} width="585" height="1140" loading="lazy" />;
   return (
@@ -149,6 +163,7 @@ export default function Landing() {
   const { status, message, retry } = useAuth();
   const [isGeneratingGuide, setIsGeneratingGuide] = useState(false);
   const [guideError, setGuideError] = useState('');
+  const [choosingDemo, setChoosingDemo] = useState(false);
 
   const downloadUserGuide = async () => {
     setGuideError('');
@@ -199,7 +214,7 @@ export default function Landing() {
               <p>TindaFlow is a POS and inventory app for sari-sari stores. Ring up sales, keep your utang list, count stock and see your daily tubo, on a phone or a laptop.</p>
               <div className="lp-actions">
                 <Link className="lp-btn lp-btn-karton" to="/login">Buksan ang Benta (POS)</Link>
-                <button className="lp-btn lp-btn-clear" type="button" onClick={downloadUserGuide} disabled={isGeneratingGuide}><FileDown className="size-5" aria-hidden="true" />{guideLabel}</button>
+                <button className="lp-btn lp-btn-clear" type="button" onClick={() => setChoosingDemo(true)}><Eye className="size-5" aria-hidden="true" />Try the demo</button>
               </div>
             </div>
             <DemoCheckout />
@@ -265,6 +280,7 @@ export default function Landing() {
         </div>
       </footer>
 
+      {choosingDemo && <DemoChooser onClose={() => setChoosingDemo(false)} />}
       {guideError && <p className="lp-error" role="alert">{guideError}</p>}
     </div>
   );

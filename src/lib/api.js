@@ -1,3 +1,4 @@
+import { DEMO, DEMO_MESSAGE } from '../demo/mode.js';
 import { checkConnection, isOffline, setOffline, subscribeConnection } from './connection.js';
 import { noConnection } from './messages.js';
 import { storedSession, supabase } from './supabase.js';
@@ -18,7 +19,16 @@ const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 const TIMEOUT_MS = 20_000;
 const unreachable = () => new ApiError(0, 'NETWORK', noConnection());
 
+async function demoApi(path, method) {
+  if (method !== 'GET') throw new ApiError(403, 'DEMO', DEMO_MESSAGE);
+  const { demoGet } = await import('../demo/data.js');   // only people who open the demo download it
+  const answer = demoGet(path, DEMO);
+  if (!answer) throw new ApiError(404, 'NOT_FOUND', 'Not found in this demo.');
+  return structuredClone(answer);
+}
+
 export async function api(path, { method = 'GET', body, timeout = TIMEOUT_MS } = {}) {
+  if (DEMO) return demoApi(path, method);
   if (isOffline()) {          // already known: answer at once instead of making a customer wait
     checkConnection();
     throw unreachable();

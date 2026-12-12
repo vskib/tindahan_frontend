@@ -1,6 +1,7 @@
 import { HashRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext.jsx';
 import { configError } from './lib/supabase.js';
+import { DEMO } from './demo/mode.js';
 import Layout from './components/Layout.jsx';
 import { AppSkeleton } from './components/Skeletons.jsx';
 import Landing from './pages/Landing.jsx';
@@ -42,8 +43,8 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
+          {!DEMO && <Route path="/forgot-password" element={<ForgotPassword />} />}
+          {!DEMO && <Route path="/reset-password" element={<ResetPassword />} />}
           <Route element={<RequireAuth />}>
             <Route index element={<Home />} />
             <Route path="pos" element={<POS />} />

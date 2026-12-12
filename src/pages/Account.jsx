@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DEMO, DEMO_MESSAGE } from '../demo/mode.js';
 import { api } from '../lib/api.js';
 import { supabase } from '../lib/supabase.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -17,6 +18,7 @@ function ChangePassword() {
     e.preventDefault();
     if (pw.length < 10) return setMsg({ kind: 'danger', text: 'Use at least 10 characters.' });
     if (pw !== pw2) return setMsg({ kind: 'danger', text: 'Passwords do not match.' });
+    if (DEMO) return setMsg({ kind: 'danger', text: DEMO_MESSAGE });
     setBusy(true); setMsg(null);
     const { error } = await supabase.auth.updateUser({ password: pw });
     setBusy(false);

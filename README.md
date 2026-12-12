@@ -13,6 +13,10 @@ The Supabase service role key belongs only in the backend environment. Never put
 
 Apply `../supabase/migrations/002_add_product_images.sql` to the Supabase project before using product images. It adds the `image_path` column, creates the public `product-images` bucket (5 MB maximum; JPG, PNG, and WebP), and restricts uploads and deletes to active owners. Photos are shrunk to 800 pixels in the browser before they are uploaded.
 
+## Public demo
+
+**Try the demo** on the landing page opens `/?demo=owner` or `/?demo=cashier`. It shows a made-up store from `src/demo/data.js`, never contacts the API or Supabase, and refuses every change. When an API response changes shape, change the demo data too.
+
 ## Reports and backup
 
 The sales report is described once in `src/lib/salesReport.js` and used for the screen, the printout, the PDF and the Excel file. **My account → Download backup** (owner only) saves every record in one Excel file. It is a copy for safekeeping; there is no restore button.
